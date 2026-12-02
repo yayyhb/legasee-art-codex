@@ -1,0 +1,22 @@
+{
+  "name": "legasee-local-toolchain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pinned local M1 framework and contract tools",
+  "engines": { "node": "24.23.0", "npm": "11.21.3" },
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "@redocly/cli": "2.86.0",
+    "next": "16.4.6",
+    "openapi-typescript": "7.13.0",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "typescript": "5.9.3"
+  }
+}

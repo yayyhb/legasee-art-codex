@@ -1,0 +1,77 @@
+M1 implementation record | WF-01 private archive | 2026-12-02
+=============================================================
+
+A synthetic user can sign in through local Keycloak, create a workspace and
+create a private archive for a living person. Another signed-in account gets
+the same 404 for the hidden archive as for a missing ID. If the second account
+becomes an owner of the same workspace, its archive list is still empty until
+it creates its own archive. Workspace administration conveys no read grant.
+
+Scope and evidence
+------------------
+Entry: G0 (docs/review/m0-review.txt). G1 remains NOT PASSED.
+Implementation and automated check operator: Codex. Environment: local
+Windows x64, Node 24.23.0, PostgreSQL 18.7, Keycloak 26.8.2, two isolated
+headless Edge browser contexts, generated test accounts and ephemeral data.
+Candidate version: services/api 0.1.0, migration 001. The package manifest
+identifies source hashes. The API lockfile SHA-256 for the verified run is
+6c128fc270200c36a2db7ad731220a268b3d72fcfdce9af1f4f42c2448ab8d72.
+
+Commands exercised from the repository root in an activated PowerShell:
+  npm.cmd ci --prefix services/api --ignore-scripts --no-fund --registry=https://registry.npmjs.org
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/run_private_archive.py test
+  redocly.cmd lint packages/contracts/private-archive.yaml
+  openapi-typescript.cmd packages/contracts/private-archive.yaml -o packages/contracts/private-archive.d.ts --check
+
+The clean install added 126 packages and npm reported zero known findings
+at the time of this run. The runner compiled TypeScript, started disposable
+services, applied the SQL, ran the browser and API checks and exited 0.
+Redocly accepted the final OpenAPI 3.1 file without warnings. The generated
+TypeScript declarations matched the contract. The first HTTP-only attempt
+at automating the issuer form ended with HTTP 400. The committed test uses
+the browser's actual redirect and cookie handling and passed on a fresh run.
+
+Covered cases (each is a subset of its numbered acceptance scenario):
+* REQ-01 / T-01: independent authorization-code/PKCE logins and sessions.
+  Unsigned identity headers and invalid bearer credentials fail. Non-members
+  cannot list, read or write another workspace. Active membership and account
+  status are checked again on requests. Logout closes the client session.
+* REQ-02 / T-02: create a living primary person with a date range; read back
+  both bounds. Omitting life status produces unknown. Invalid dates, direct
+  deceased status and client-selected controller fields are rejected.
+* REQ-11 / T-11: same-workspace owner cannot discover another creator's
+  restricted archive. A database check under the actual runtime role also
+  hides its archive and person rows. A blocked root stops reads and replay.
+  A cursor issued to one account is rejected for another.
+* REQ-19/21 / T-19/21: use a focused sign-in link via Enter in Edge; create
+  via labelled German controls; switch to English while retaining typed
+  form input and original archive text. API validation and masked errors
+  have localized titles. Manual screen-reader and device reviews are open.
+* REQ-23 / T-23: concurrent identical POSTs return the same archive with
+  one outbox event. A changed body conflicts. An injected outbox constraint
+  failure rolls back the new resources. A fresh environment rebuilds from
+  pinned dependencies. CSRF rejection and failure paths also ran.
+
+Review locations
+----------------
+services/api/src/identity.ts and store.ts: verified identity, transaction-local
+tenant/account context, object checks, creation, pagination and replay.
+services/api/migrations/001_private_archive.sql: SQL roles/policies, object
+relationships, atomic membership bootstrap and transaction outbox.
+packages/contracts/private-archive.yaml: six HTTP operations. The companion
+declarations support client review. A mobile client has not run against them.
+services/api/local/: loopback-only browser reference client and browser check.
+tools/test_private_archive.py: HTTP and database acceptance assertions.
+tools/run_private_archive.py: isolated setup, credential generation, migration
+and teardown. README documents interactive demo startup.
+
+Limits and next dependency
+--------------------------
+The demo intentionally removes its generated archive on exit. This increment
+exercises a local reference client and the first API resources. Production
+account enrollment, MFA/recovery, invitations, sharing, general grants,
+retention/erasure, production web/mobile clients and key custody remain open.
+The portable archive schema is unaffected. No original media enter this flow.
+WF-02 is next: upload quarantine, isolation acceptance, original preservation
+and rejection/cleanup before playback. G1 also needs the remaining memory,
+offline export, recovery and accessibility evidence.

@@ -1,0 +1,423 @@
+M0 review | legasee.art | 2026-12-02
+====================================
+
+The product owner approved the local, synthetic M1 functional scope on
+2026-12-01. The delegated G0 review on 2026-12-02 authorizes that slice.
+This record covers M0 discovery for REQ-01/11/17/22/23. Paths are relative
+to the repository root.
+
+1. What exists
+--------------
+Inventory before this review: 25 files including the manifest. README.md
+indexes 15 specification documents (two at root, six under docs/product,
+five under docs/engineering, two under docs/governance). The other files
+are .gitignore, four .gitkeep files, two review JSON files, the manifest and
+tools/check_package.py. apps/, services/, packages/ and infra/ contain only
+placeholders. No Git worktree was detected. Use the package version and hash
+below to identify the input.
+
+Verified locally on Windows with PowerShell and Python 3.14.2. The Windows
+python and py aliases could not launch. The installed interpreter ran:
+
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" tools/check_package.py
+
+Input package v1.0, SHA-256 of the original package-manifest.json:
+  b65e7a4fa634059b9d6eb9806e637dbb1878c69aa9225a09cfe31fbb8c6b7929
+Result: exit 0, PASS, zero errors. 16 Markdown files, 29 local links,
+24 requirements, 24 test scenarios, 12 workflows, 16 decisions, six gates.
+All manifest payload sizes and SHA-256 hashes matched. The count and hash
+above describe the input before the M0 status and review were added.
+
+docs/review/traceability.json maps each REQ to its WF, tests and owning
+documents. Its implementation tests are NOT RUN and its six gate records
+are NOT PASSED. docs/review/review-report.json records the package author's
+document review of access, originals, export and later release flows. Its
+manual findings and ZIP check are historical evidence. The only executable
+in the inventory is the documentation checker. OpenAPI, SQL migrations,
+clients, policy enforcement, offline viewer, lockfiles, runtime environments
+and product test evidence are outstanding.
+
+2. Product principles and source reconciliation
+-----------------------------------------------
+AGENTS.md and docs/product/PRODUCT_VISION.md establish the following bounds.
+
+* Preserve original bytes, provenance, uncertainty and distinct authors'
+  accounts. Corrections and derivatives are separate. Governed erasure
+  includes originals where required.
+* Support living subjects. Relationships, membership, payment, employment
+  and steward status convey no blanket access. Default to private resources.
+  Death reports, inactivity, account closure and payment failure confer no
+  release authority.
+* Bind capsules to approved rules and voluntary opening by each recipient.
+  Notifications reveal no payload. Core tasks work with AI disabled. Any
+  later assistance needs individual consent and human control. Simulation
+  of a deceased person is prohibited.
+* Review public historical exhibits separately for rights and editorial
+  accuracy. Ordinary lives are eligible. Popularity metrics, private ads,
+  sale of memories and exploitation of grief are excluded.
+* Preserve authorized portable export and offline HTML. Meaningful free
+  archiving includes essential privacy, erasure and basic export. Custody
+  terms need funding. R1 requires DE/EN, accessibility, privacy, security
+  and actual Chromecast/AirPlay/TV acceptance on supported devices.
+
+The supplied AGENTS instructions agree with the baseline on these points.
+PRODUCT_VISION's provenance table and the review JSON identify five recovered
+exchanges. The earlier messages remain unavailable for independent review.
+On 2026-12-01 the requester answered M0 question 1 with "es fehlt nix",
+confirming that the documented product principles cover the prior agreements.
+This closes source reconciliation for M0 on the supplied baseline.
+
+3. Decision agenda
+------------------
+On 2026-12-01 the requester accepted the responsibilities listed in M0
+question 2. The requester is the product owner and will review technology,
+security, privacy and operations for M0. The assignment is recorded by
+reference to that exchange. The remaining roles follow docs/product/ROADMAP.md.
+For each later decision the requester is the accountable person for obtaining
+the evidence and assigning the specialist reviewers listed in the register.
+This includes D-04/06/07/08/09/10/12/13/14/16 and the production portions
+of the six foundational decisions. The requester assembles the release
+record. Independent legal, security, rights and editorial reviews remain
+due at their respective gates; no reviewer appointments are implied here.
+
+D-01/02/03/05/11/15 are decided for the local synthetic scope below.
+For each subsequent resolution record ID,
+named accountable owner and reviewers, decision and alternatives considered,
+date, evidence path, residual risk, downstream impact and affected files.
+
+Required portions for G0
+
+ID    Accountable roles          Proposal for review / needed evidence / impact
+
+Decision authority (D-01/02/03/05): the product owner delegated these four
+local decisions to Codex on 2026-12-01 and authorized missing installations.
+On 2026-12-02 the same owner delegated the outstanding G0 decisions to
+Codex. This covers D-11, D-15, the integrated design review in section 7
+and assignment of accountability for the open decisions.
+
+D-01  Local Windows x64 toolchain. Node 24.23.0 LTS and its npm 11.21.3,
+      Next.js 16.4.6, React 19.3.1, NestJS 12.6.3, pg 8.23.1. Use numbered
+      SQL migrations under the API's ownership so reviewers can inspect RLS,
+      constraints and transaction semantics directly. Use Redocly CLI 2.86.0
+      for OpenAPI 3.1 validation and openapi-typescript 7.13.0 for types.
+      TypeScript 5.9.3 satisfies the generator's 5.x peer requirement.
+      Reuse Flutter 3.47.2 / Dart 3.13.2 for the local mobile contract.
+      Native tools avoid a second OS installation and cloud charges. Worker
+      isolation follows D-15 below. Revisit Flutter before mobile release.
+      The technical lead reviews upstream support and advisories at each
+      dependency change and before each gate. Update exact pins and lockfile
+      together, then rerun the affected contract, DB and media checks.
+D-02  Local Keycloak 26.8.2, dedicated loopback-only synthetic realm on
+      the installed Microsoft OpenJDK 17.0.20.1. This gives G1 a real OIDC
+      verification boundary without external identity processing. Use code
+      flow, PKCE S256, explicit redirects, state/nonce and issuer/audience/
+      expiry/signature checks. Web uses an HTTP-only server session and CSRF
+      protection. For T-01 exercise MFA with synthetic factors, single-use
+      recovery proof, session invalidation and denial on reuse. Fixture
+      subjects are preverified. Self-claims and live email invitations stay
+      disabled. Real-user recovery, EU processor and invitation review are
+      later decisions. Installing the issuer does not implement sign-in.
+D-03  Local PostgreSQL 18.7 (EDB Windows build 2) for metadata; SeaweedFS
+      4.56 for S3 object semantics including multipart. Private loopback
+      endpoints, authenticated identities and separate quarantine, originals,
+      derivative and temporary export buckets. Clients get upload-only part
+      authorization; API/worker/gateway get operation-specific credentials.
+      Anonymous object access must fail. A filesystem-only fake would omit
+      multipart and access-policy behavior. Seed and rebuild synthetic data
+      locally. A single PC provides one failure domain. Production EU regions,
+      independent backup identities, vendors, transfers and contracts stay
+      open. Exercise multipart, permissions, fixity and delivery under T-03.
+D-05  Local data boundary. Generated accounts and factors go to the test
+      issuer; archive metadata to PostgreSQL; generated media to quarantine
+      and the isolated worker; authorized derivatives/exports back to the
+      local client. Logs use event codes, durations and synthetic job IDs.
+      No real identities, family media, minors' data, death evidence,
+      provider credentials, external telemetry or AI processing in this
+      flow. Package downloads use public package names and release metadata.
+      The operator can reset synthetic fixtures. A real pilot requires a
+      separate processing-role/grounds and rights assessment, data retention
+      decisions, notices and specialist review. No legal basis is inferred.
+D-11  Decision, 2026-12-02. Server-managed keys for local M1. The key service
+      uses Windows DPAPI CurrentUser under its own loaded OS profile, with
+      ACLs on its wrapped, versioned key material outside the repository and
+      object store. Use platform cryptography for authenticated encryption
+      and per-object data keys. Only the trusted broker may unwrap keys for
+      an authorized operation. Parsers receive job-scoped data and never
+      key material. Log operation, version and outcome only. Record the
+      original plaintext SHA-256 independently of storage encryption.
+      User-profile scope limits exposure across local identities. Machine-wide
+      scope or a plaintext key in an environment file would widen access.
+      During rotation, write with the new key version, rewrap data keys
+      transactionally and verify old and new objects before retiring a key.
+      Keep recovery copies of wrapping keys sealed to a separate recovery
+      public key using platform RSA-OAEP-SHA256. Keep its private counterpart
+      offline under separate custody. In an isolated restore, rewrap under
+      a fresh service profile, apply tombstones and current denies, verify
+      hashes, then enable delivery. An absent key, invalid tag or failed
+      restore blocks delivery. No silent regeneration of a missing key.
+      For fixture disposal remove active and recovery key copies with the
+      synthetic dataset. A host administrator remains a trust assumption.
+      Extracted portable exports are readable by their recipient. E2EE and
+      optional encrypted export stay disabled. Production KMS, key custody
+      and cross-site recovery require later evidence and budget.
+
+D-15  Decision, 2026-12-02. Use the existing PostgreSQL 18.7 instance for
+      the transactional outbox and leased JobExecution rows; avoid a second
+      broker and its recovery path on this single local host. Create or
+      deduplicate by (outbox_event_id,worker_kind). Claim a due row in a
+      short transaction using FOR UPDATE SKIP LOCKED, increment attempt and
+      commit the lease before work. Use DB time. Renew and finalize only
+      for the still-current unexpired attempt. Bound retries to three
+      automatic attempts for the local slice with backoff; require explicit
+      authorized replay after exhaustion. Recheck actor, scope, versions and
+      policy epoch at execution, promotion and delivery. Keep outputs private
+      and attempt-specific until a conditional commit selects the winner.
+      A failed conditional update leaves only disposable staging data.
+      The broker performs authorized I/O under scoped service identities.
+      Launch the validator and FFmpeg in separate Windows Less Privileged
+      AppContainers per job with no network capability or loopback exemption.
+      Grant read access only to the required executable and staged input,
+      write access only to quota-bounded scratch/output, and inherit only
+      explicit handles. Use Job Objects for process/memory/CPU limits and
+      termination of the entire job on timeout or broker exit. Validate file
+      type, size, hash and output paths in the broker before promotion.
+      Fail closed if isolation or any resource limit cannot be applied.
+      Running FFmpeg as the interactive user is excluded. Device/receiver
+      compatibility, production orchestration and scale remain later reviews.
+
+      Design references (checked 2026-12-02):
+      https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata
+      https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer
+      https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+      https://www.postgresql.org/docs/18/sql-select.html
+
+Scope decision, 2026-12-01. The product owner answered "ja" to "Gibst du
+diesen Funktionsumfang als Grundlage für M1 frei?" This approves the user
+journey in section 4 with local execution, synthetic accounts, generated
+media and EUR 0 for external services. Acceptance includes byte-identical
+originals in the export and denial of cross-workspace access.
+
+D-01 feasibility evidence, 2026-12-01. PowerShell Get-Command found Flutter
+and Dart launchers on the current PATH. It found no node, npm.cmd, pnpm,
+psql, docker, podman, ffmpeg or ffprobe commands there. This check covers
+initial command discovery only. WSL listed no installed distribution.
+Installed in the current user's local profile: five native archives, each
+verified against its pinned SHA-256, and the locked JS tools (160 packages
+on this host). npm audit returned zero known vulnerabilities at review time.
+Started the installed version commands for Node/npm, postgres/psql, Keycloak,
+SeaweedFS, FFmpeg/ffprobe 9.0.2 and Flutter/Dart. npm ls verified the direct
+pins, the framework and pg modules loaded, and FFmpeg decoded a generated
+black frame and emitted its SHA-256. These are tool checks. G1 must exercise
+the connected product flow, MFA recovery, private storage and worker isolation.
+
+Reproduction and activation: docs/engineering/DEPLOYMENT.md. Native pins:
+tools/windows-toolchain.json. JS pins and integrity: tools/m1-js/package-lock.json.
+Release evidence: https://nodejs.org/dist/v24.23.0/SHASUMS256.txt
+https://www.postgresql.org/download/windows/
+https://www.enterprisedb.com/download-postgresql-binaries
+https://www.keycloak.org/server/supported-configurations
+https://github.com/keycloak/keycloak/releases/tag/26.8.2
+https://github.com/seaweedfs/seaweedfs/releases/tag/4.56
+https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2
+https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json
+
+Other decisions: the product owner is accountable for closure. The roles
+below supply required specialist input at the stated gates.
+
+ID    Accountable roles               Evidence needed and downstream impact
+D-04  Technical + privacy             G4 per adapter: selected scopes, terms,
+      limits and parser fixtures before enabling provider or GEDCOM intake.
+D-06  Privacy/legal + product         G3: jurisdiction, evidence, challenge,
+      disputes and fallback before real succession or capsule release.
+D-07  Privacy + archive/ops           G2: exercised retention, holds, erasure
+      and restore tombstones. G3: approved terms for active and backup data.
+D-08  Finance + product + legal       G3: costed free/paid allowances, tax
+      and processor terms. G4: funded reserves for any prepaid archive term.
+D-09  Finance + archive/ops + legal   G3: funded cancellation, exit and
+      closure plan. G4: custody funding for longer commitments.
+D-10  Tech + ops + product            G1: fixture sizes, codec and upload
+      limits and abuse bounds. G3: measured workloads and public limits.
+D-12  Editorial + rights + legal      G3: independent publication clearance,
+      citations, moderation, corrections and appeal procedure.
+D-13  Legal + technical               G1: review dependency and FFmpeg build
+      licenses. G3: terms for code, contributions and viewer distribution.
+D-14  Privacy + security + product    G5 per AI feature: model and processor,
+      consent, location, deletion and cost review. Keep AI disabled in M1.
+D-16  Product + legal + accessibility G3: brand, territories, support owner,
+      accessibility feedback and reviewed launch copy.
+
+4. Approved M1 scope and trust boundaries
+--------------------------------------------------
+Entry G0. Exit G1. One synthetic creator signs in, creates a private workspace
+and archive for a living subject, uploads a generated clip, writes an
+attributed memory with an approximate date, plays the ready derivative and
+downloads a portable archive for offline use. A second account can complete
+the same workflow in its own workspace. AI and external providers stay off.
+
+Client -> API: use verified session membership, resource controller and the
+requested action. Scope every lookup and foreign key to the workspace. FORCE
+RLS with transaction-local context and non-owner, non-BYPASSRLS roles.
+Applicable ancestor denies survive restricted boundaries. Ancestor allows
+stop at the nearest restricted boundary. Reject blocked resources and stale
+sessions. Apply filters before listing, pagination and counts. Membership
+alone cannot expose titles or authorize the original download.
+
+Intake -> worker: reserve quota and create an upload session plus restricted
+asset. Accept bounded upload-only parts. Complete once with CAS. Validate
+actual bytes, type, size and digest in isolated quarantine. Use a sandboxed
+media worker with bounded resources, local files and no external network.
+Promote validated bytes with the original SHA-256 to private original storage.
+Pin the derivative recipe and tool build. Record acquisition, input digest,
+version and output digest separately. Release reservations and orphaned parts
+on abort/expiry. A retry after processing failure reuses the verified original.
+
+Worker -> delivery: commit domain changes, audit reference and outbox together.
+Duplicate events and expired leases must be safe to replay. Bind jobs to
+workspace, actor, action and expected source/policy versions. Recheck before
+work, committing a deliverable and serving it. Require view on ready media
+for playback, export on each included source for original bytes or archive
+download. The gateway checks current policy on each request including ranges.
+A revocation after packaging invalidates the package. Already delivered
+bytes stay with the recipient. Model a locked capsule as a denial fixture
+for ordinary flows. The later release workflow has no M1 entry point.
+
+Build artifacts proposed for M1, after the decisions above:
+  services/api/            identity, tenancy, policy, content, delivery and
+                           export routes, tenant constraints and migrations
+  services/media-worker/   quarantine validation and pinned media recipes
+  services/async-worker/   outbox/lease handling and portable export
+  packages/contracts/      validated OpenAPI 3.1, DTOs and DE/EN error cases
+  packages/archive-format/ versioned portable JSON Schema and offline viewer
+  packages/i18n/           UI, errors, rights strings and accessibility labels
+  packages/test-fixtures/  reproducible generated media, actors and digests
+  apps/web/, apps/mobile/  same API and policy; demonstrate the flow on web,
+                           check mobile contract decoding and session binding
+  infra/                   local DB/store/issuer and scoped worker identities
+
+Proposed command interface for discussion (commands do not exist yet):
+  dev:up -> db:migrate -> fixtures:seed -> dev:start -> test:m1 -> dev:down
+Use npm scripts for this future command interface. The eventual bootstrap must pin dependencies,
+generate test keys locally and document a clean-start demo and rollback.
+Use additive schema changes first. Reverting code must preserve original
+objects and their digests. Check mobile compatibility and export-v1 reader
+compatibility when changing contracts.
+
+The contract slice follows docs/engineering/API_SPECIFICATION.md under /v1:
+workspaces and archives, upload parts/complete, media-links, memories and
+perspectives, timeline/search, media delivery-sessions, archive exports and
+export download-sessions. Preserve safe 404 for hidden resources, no-store
+private responses, Idempotency-Key replay checks and If-Match preconditions.
+Validate the OpenAPI and generated client against actual responses.
+
+Portable output follows legasee-portable/1 in DIGITAL_LEGACY.md: export-local
+IDs, authorized original bytes, available derivatives, attributed perspectives,
+relationships, uncertainty and provenance. Use safe relative paths. List
+payload hashes in checksums.sha256, then include its hash in manifest.json.
+Provide viewer/index.html with local assets and escaped text. Omission reasons
+must reveal no hidden identifiers. Full import round-trip is tested at G2.
+
+5. Evidence to collect at G1
+----------------------------
+All tests below are PLANNED / NOT RUN. Use two workspaces, synthetic verified
+accounts, an overlapping member without object grants, a revoked session, a
+locked resource and a sealed capsule denial fixture. Generate benign media
+with known digest plus invalid/oversized inputs. Capture versions, commands,
+fixture IDs, expected/actual results and reviewer/date. Keep names, private
+payloads, credentials and signed URLs out of logs and evidence.
+
+WF-01 | REQ-01/02 | T-01/02
+  Sign in and recover using the reviewed issuer path. Seed living and unknown
+  subjects. Verify optional dates and no automatic self-claim. Demonstrate
+  correct owner access and indistinguishable hidden/nonexistent responses
+  on every other tenant's enabled route. Check list counts and pooled DB
+  context across successive users. Recovery, expired invites, guessed IDs
+  and an inactive session must confer no extra access.
+WF-02 | REQ-03 | T-03
+  Resume an interrupted upload, retry completion and verify one logical
+  promotion. Verify SHA-256 of fixture, stored original and extracted export
+  are equal. Repeat the pinned recipe and compare derivative digests. Reject
+  invalid type/hash/size and unsafe test inputs. Deny reads before ready,
+  exercise worker failure/retry and show orphan and quota cleanup once.
+WF-04 | REQ-05 | initial T-05
+  Link ready media to an attributed manual memory. Verify uncertainty and
+  attribution in timeline and export. Filter hidden titles, tags, people,
+  counts and cursors. Exercise owner playback and denial of thumbnail and
+  range requests after revocation. Include restricted-child and inherited-
+  deny fixtures from REQ-11 / T-11 as policy checks within this slice.
+WF-11 | REQ-16 | initial T-16
+  Verify package schema, graph references and every checksum. Open the viewer
+  after extraction with network blocked and check local playback, credits
+  and DE/EN controls. Verify export denial for view-only and sealed sources.
+  Revoke between enqueue and execution, then between ready and download.
+  A stale job or session must not deliver bytes.
+All slice workflows | REQ-19/21 | initial T-19/21
+  Walk sign-in, upload errors/progress, playback and export in DE and EN.
+  Switch language mid-edit. Check keyboard operation, visible focus, screen
+  reader labels, status announcements and recovery actions. Record actual
+  browser, assistive technology and observed defects. Cast/TV evidence is G3.
+WF-02/12 | REQ-22/23 | initial T-22/23
+  Check telemetry with synthetic sentinel strings. Restart after outbox commit
+  and after blob write, replay the event and confirm one visible result.
+  Exercise expired leases and deletion/denial while work is pending. Rebuild
+  from pinned inputs, apply and roll back a compatible migration, then verify
+  original hashes and restrictions. Document recovery gaps for G2/G3.
+
+6. Sequencing and resources
+---------------------------
+Source reconciliation and review of the local design are complete. In M1,
+identity/tenancy and local infrastructure precede ingestion; verified original
+and policy precede playback; the same policy and graph precede export. DE/EN
+and accessibility work start with the first client flow. G1 review depends
+on the full chain and D-10/D-13 evidence. If identity recovery is unresolved,
+exercise model and media fixtures independently after scope approval. If a
+codec fails review, select an approved recipe and rerun fixity/playback/export.
+Calendar duration requires named people, availability and toolchain choices.
+The approved local scope has a zero external-service budget. Team capacity
+and any future external authorization require separate owner records.
+
+7. G0 assessment | 2026-12-02 | PASSED
+--------------------------------------
+Accountable human: the requesting product owner who accepted the technical,
+security, privacy and operations responsibilities in this M0 conversation.
+Decision and design reviewer: Codex, exercising that owner's explicit
+2026-12-02 delegation to decide the outstanding G0 questions. This is a
+delegated build decision. Specialist release reviews retain their own gates.
+Baseline reviewed: package v1.0, Windows x64, pinned local toolchain.
+SHA-256 of the input manifest on 2026-12-02:
+  44d6d92aafaf22d4191eb916111b584cb50e1f346c161694ae8d0712720f3c07
+
+Design findings and disposition:
+* Source agreements and functional scope accepted by the owner (sections
+  2-3). Six local foundational decisions resolved and remaining decision
+  ownership recorded (section 3).
+* Cross-tenant IDs, counts and range downloads: approve section 4's forced
+  RLS and per-object/ancestor checks through the delivery gateway. T-01/11.
+* Untrusted bytes and metadata: accept the separated validation, worker
+  sandbox and immutable-original design. Keep parsing disabled until the
+  chosen launcher proves denied network, cross-job reads, out-of-scope
+  writes and enforced resource limits. T-03/22/23.
+* Worker crash, retry or revocation: accept section 3's lease fencing,
+  policy/version checks and conditional publication. At G1 exercise loss
+  of rights while a job runs, a late completion and a duplicate event.
+  Exactly one result may become visible. T-03/16/23.
+* Key loss, compromised profile and stale backup: accept server-side
+  processing within the synthetic boundary. At G1 exercise rotation,
+  wrong/missing keys, isolated fixture recovery with the recovery key,
+  preserved original digest and denial after revocation/deletion. T-22/23.
+  Full service restore and production custody remain at G2/G3.
+
+Feasibility evidence, 2026-12-02: the package checker passed on input.
+Windows DPAPI CurrentUser protected and recovered 32 random test bytes in a
+loaded profile; unprotecting a modified blob failed. The sandbox profile
+could not perform Protect. No key or encrypted fixture was saved.
+In an ephemeral PostgreSQL 18.7 SCRAM cluster on loopback, two concurrent
+sessions skipped a locked row and a stale attempt update affected zero rows.
+The first probe timed out capturing pg_ctl output; the instance was stopped.
+The bounded rerun completed and removed its cluster. These probes test OS
+and DB primitives. AppContainer confinement, complete rotation/restore and
+application behavior still need executable M1 evidence (section 5).
+
+Authorization: build the owner-approved local M1 workflow in section 4
+using synthetic data and EUR 0 in external services. Stop for reassessment
+if this requires a weaker trust boundary, real personal data or paid
+services. G1 through G5 are NOT PASSED. Product tests remain NOT RUN.

@@ -1,0 +1,608 @@
+{
+  "schemaVersion": "1",
+  "date": "2026-12-02",
+  "status": "M1 in progress; local WF-01 subset verified; G1-G5 NOT PASSED",
+  "requirements": [
+    {
+      "id": "REQ-01",
+      "workflows": [
+        "WF-01"
+      ],
+      "tests": [
+        "T-01"
+      ],
+      "documents": [
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
+      "testedScope": "Synthetic OIDC sign-in, session and workspace isolation",
+      "evidence": "docs/review/m1-private-archive.txt"
+    },
+    {
+      "id": "REQ-02",
+      "workflows": [
+        "WF-01"
+      ],
+      "tests": [
+        "T-02"
+      ],
+      "documents": [
+        "docs/product/PRODUCT_VISION.md",
+        "docs/engineering/DATABASE.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
+      "testedScope": "Private living/unknown primary person and approximate birth range",
+      "evidence": "docs/review/m1-private-archive.txt"
+    },
+    {
+      "id": "REQ-03",
+      "workflows": [
+        "WF-02"
+      ],
+      "tests": [
+        "T-03"
+      ],
+      "documents": [
+        "docs/engineering/ARCHITECTURE.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/engineering/DEPLOYMENT.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-04",
+      "workflows": [
+        "WF-03"
+      ],
+      "tests": [
+        "T-04"
+      ],
+      "documents": [
+        "docs/engineering/ARCHITECTURE.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-05",
+      "workflows": [
+        "WF-04"
+      ],
+      "tests": [
+        "T-05"
+      ],
+      "documents": [
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-06",
+      "workflows": [
+        "WF-04"
+      ],
+      "tests": [
+        "T-06"
+      ],
+      "documents": [
+        "docs/product/PRODUCT_VISION.md",
+        "docs/engineering/DATABASE.md",
+        "docs/product/DESIGN_SYSTEM.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-07",
+      "workflows": [
+        "WF-04"
+      ],
+      "tests": [
+        "T-07"
+      ],
+      "documents": [
+        "docs/product/DESIGN_SYSTEM.md",
+        "docs/product/AI_GUIDELINES.md",
+        "docs/engineering/DATABASE.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-08",
+      "workflows": [
+        "WF-05"
+      ],
+      "tests": [
+        "T-08"
+      ],
+      "documents": [
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-09",
+      "workflows": [
+        "WF-06"
+      ],
+      "tests": [
+        "T-09"
+      ],
+      "documents": [
+        "docs/engineering/ARCHITECTURE.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-10",
+      "workflows": [
+        "WF-10"
+      ],
+      "tests": [
+        "T-10"
+      ],
+      "documents": [
+        "docs/product/AI_GUIDELINES.md",
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/engineering/DATABASE.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-11",
+      "workflows": [
+        "WF-05"
+      ],
+      "tests": [
+        "T-11"
+      ],
+      "documents": [
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
+      "testedScope": "Restricted creator-only resources, same-workspace denial and rechecked reads/replay",
+      "evidence": "docs/review/m1-private-archive.txt"
+    },
+    {
+      "id": "REQ-12",
+      "workflows": [
+        "WF-07"
+      ],
+      "tests": [
+        "T-12"
+      ],
+      "documents": [
+        "docs/governance/DIGITAL_LEGACY.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/DESIGN_SYSTEM.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-13",
+      "workflows": [
+        "WF-08"
+      ],
+      "tests": [
+        "T-13"
+      ],
+      "documents": [
+        "docs/governance/DIGITAL_LEGACY.md",
+        "docs/engineering/DATABASE.md",
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-14",
+      "workflows": [
+        "WF-09"
+      ],
+      "tests": [
+        "T-14"
+      ],
+      "documents": [
+        "docs/product/PRODUCT_VISION.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-15",
+      "workflows": [
+        "WF-09"
+      ],
+      "tests": [
+        "T-15"
+      ],
+      "documents": [
+        "docs/product/PRODUCT_VISION.md",
+        "docs/product/DESIGN_SYSTEM.md",
+        "docs/engineering/DATABASE.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-16",
+      "workflows": [
+        "WF-11"
+      ],
+      "tests": [
+        "T-16"
+      ],
+      "documents": [
+        "docs/governance/DIGITAL_LEGACY.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-17",
+      "workflows": [
+        "WF-11"
+      ],
+      "tests": [
+        "T-17"
+      ],
+      "documents": [
+        "docs/governance/DIGITAL_LEGACY.md",
+        "docs/engineering/DEPLOYMENT.md",
+        "docs/product/BUSINESS_MODEL.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-18",
+      "workflows": [
+        "WF-12"
+      ],
+      "tests": [
+        "T-18"
+      ],
+      "documents": [
+        "docs/product/BUSINESS_MODEL.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-19",
+      "workflows": [
+        "WF-01",
+        "WF-02",
+        "WF-03",
+        "WF-04",
+        "WF-05",
+        "WF-06",
+        "WF-07",
+        "WF-08",
+        "WF-09",
+        "WF-10",
+        "WF-11",
+        "WF-12"
+      ],
+      "tests": [
+        "T-19"
+      ],
+      "documents": [
+        "docs/product/DESIGN_SYSTEM.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/engineering/DEPLOYMENT.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
+      "testedScope": "Reference client language switch and localized API errors",
+      "evidence": "docs/review/m1-private-archive.txt"
+    },
+    {
+      "id": "REQ-20",
+      "workflows": [
+        "WF-06"
+      ],
+      "tests": [
+        "T-20"
+      ],
+      "documents": [
+        "docs/product/DESIGN_SYSTEM.md",
+        "docs/engineering/ARCHITECTURE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-21",
+      "workflows": [
+        "WF-01",
+        "WF-02",
+        "WF-03",
+        "WF-04",
+        "WF-05",
+        "WF-06",
+        "WF-07",
+        "WF-08",
+        "WF-09",
+        "WF-10",
+        "WF-11",
+        "WF-12"
+      ],
+      "tests": [
+        "T-21"
+      ],
+      "documents": [
+        "docs/product/DESIGN_SYSTEM.md",
+        "docs/engineering/DEPLOYMENT.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
+      "testedScope": "Keyboard sign-in, labelled archive forms and visible/readable status in the reference client",
+      "evidence": "docs/review/m1-private-archive.txt"
+    },
+    {
+      "id": "REQ-22",
+      "workflows": [
+        "WF-12"
+      ],
+      "tests": [
+        "T-22"
+      ],
+      "documents": [
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/DEPLOYMENT.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    },
+    {
+      "id": "REQ-23",
+      "workflows": [
+        "WF-02",
+        "WF-12"
+      ],
+      "tests": [
+        "T-23"
+      ],
+      "documents": [
+        "docs/engineering/ARCHITECTURE.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/DEPLOYMENT.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
+      "testedScope": "Clean bootstrap, concurrent idempotent write, transaction outbox and rollback",
+      "evidence": "docs/review/m1-private-archive.txt"
+    },
+    {
+      "id": "REQ-24",
+      "workflows": [
+        "WF-09",
+        "WF-12"
+      ],
+      "tests": [
+        "T-24"
+      ],
+      "documents": [
+        "docs/governance/SECURITY_PRIVACY.md",
+        "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
+        "docs/product/REQUIREMENTS.md",
+        "docs/engineering/TESTING.md",
+        "docs/product/ROADMAP.md"
+      ],
+      "implementationStatus": "NOT IMPLEMENTED",
+      "testStatus": "NOT RUN"
+    }
+  ],
+  "gates": [
+    {
+      "id": "G0",
+      "status": "PASSED",
+      "date": "2026-12-02",
+      "scope": "Local synthetic M1 only; EUR 0 external services",
+      "accountableOwner": "Requesting product owner (M0 question 2, 2026-12-01)",
+      "reviewer": "Codex under the product owner's explicit G0 delegation of 2026-12-02",
+      "evidence": "docs/review/m0-review.txt",
+      "evidenceSha256": "389a69f2fae4e6528fccb4108a7bd05507d2564271cc1a4e23d414b0f870f56c"
+    },
+    {
+      "id": "G1",
+      "status": "NOT PASSED"
+    },
+    {
+      "id": "G2",
+      "status": "NOT PASSED"
+    },
+    {
+      "id": "G3",
+      "status": "NOT PASSED"
+    },
+    {
+      "id": "G4",
+      "status": "NOT PASSED"
+    },
+    {
+      "id": "G5",
+      "status": "NOT PASSED"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D-01",
+      "status": "DECIDED FOR LOCAL M1",
+      "date": "2026-12-01",
+      "evidence": "docs/review/m0-review.txt"
+    },
+    {
+      "id": "D-02",
+      "status": "DECIDED FOR LOCAL M1",
+      "date": "2026-12-01",
+      "evidence": "docs/review/m0-review.txt"
+    },
+    {
+      "id": "D-03",
+      "status": "DECIDED FOR LOCAL M1",
+      "date": "2026-12-01",
+      "evidence": "docs/review/m0-review.txt"
+    },
+    {
+      "id": "D-04",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-05",
+      "status": "DECIDED FOR LOCAL M1",
+      "date": "2026-12-01",
+      "evidence": "docs/review/m0-review.txt"
+    },
+    {
+      "id": "D-06",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-07",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-08",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-09",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-10",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-11",
+      "status": "DECIDED FOR LOCAL M1",
+      "date": "2026-12-02",
+      "evidence": "docs/review/m0-review.txt"
+    },
+    {
+      "id": "D-12",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-13",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-14",
+      "status": "OPEN"
+    },
+    {
+      "id": "D-15",
+      "status": "DECIDED FOR LOCAL M1",
+      "date": "2026-12-02",
+      "evidence": "docs/review/m0-review.txt"
+    },
+    {
+      "id": "D-16",
+      "status": "OPEN"
+    }
+  ]
+}

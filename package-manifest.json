@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "1",
+  "package": "legasee.art Codex development specification",
+  "version": "1.0",
+  "date": "2026-12-02",
+  "hashAlgorithm": "SHA-256",
+  "excludes": [
+    "package-manifest.json (self-hash excluded)",
+    "__pycache__ (not packaged)",
+    ".git (version-control metadata)",
+    "services/api/node_modules (restored from lockfile)",
+    "services/api/dist (compiled output)"
+  ],
+  "files": {
+    ".gitignore": {
+      "bytes": 192,
+      "sha256": "ec723730af84f1a68424670da501caafaf6e3975c6cf5c3482844de62dac092e"
+    },
+    "AGENTS.md": {
+      "bytes": 5972,
+      "sha256": "d7c0004906757de8429c4cf63b98c01eb11a52a8d817b2641956583cc9f43081"
+    },
+    "MASTER_PROMPT.md": {
+      "bytes": 4435,
+      "sha256": "aef9c3d192518f123e7ff4f28bc2059674cf8f4466b3e4da0c8bad04395a906a"
+    },
+    "README.md": {
+      "bytes": 7550,
+      "sha256": "07a314dee3fb3442fa3ed5a9c0c397f3dd226813389c9ed43ebc3138be81423d"
+    },
+    "apps/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "docs/engineering/API_SPECIFICATION.md": {
+      "bytes": 25092,
+      "sha256": "10d3d315d63d379a7ba0b784508fea32981d22ed7e2e1bda585acd78a8a41b70"
+    },
+    "docs/engineering/ARCHITECTURE.md": {
+      "bytes": 12203,
+      "sha256": "0dc1b87eba8217b20ed0119a2efa99d1b37ed0b5d65ca517b7813951dccc4330"
+    },
+    "docs/engineering/DATABASE.md": {
+      "bytes": 29787,
+      "sha256": "d5b4ef4df27a063ff6cef0e255d4726db9ec64453c00065043f42f4c8390f933"
+    },
+    "docs/engineering/DEPLOYMENT.md": {
+      "bytes": 14184,
+      "sha256": "a2fbc2b88ad733cd2e175f8ed5389aa622e7d5ab6de012a044dadca31a9121aa"
+    },
+    "docs/engineering/TESTING.md": {
+      "bytes": 12799,
+      "sha256": "851a5576456df710a9c1e77401908b48869bb054c9ca4fbc07114c661cda2361"
+    },
+    "docs/governance/DIGITAL_LEGACY.md": {
+      "bytes": 14695,
+      "sha256": "138a833fb365c30839de2e19da8b45392d2ed46a2d987edc3163d3a609ee4b61"
+    },
+    "docs/governance/SECURITY_PRIVACY.md": {
+      "bytes": 14275,
+      "sha256": "e0ca58423fbefcb483ff1ad2719542006bb79e0110ec307ff764fcef75745728"
+    },
+    "docs/product/AI_GUIDELINES.md": {
+      "bytes": 6339,
+      "sha256": "92afcd88077e398fda756301567e6c927ec27b83271adf8999c93d39349ea9e0"
+    },
+    "docs/product/BUSINESS_MODEL.md": {
+      "bytes": 5886,
+      "sha256": "20ffebb841a0956ab9c70d0d8bf4ab5701809d77566ea83ce1f857217f292e7a"
+    },
+    "docs/product/DESIGN_SYSTEM.md": {
+      "bytes": 9738,
+      "sha256": "eace8fda04809b5705df296ef0f2a12f8b5b616182e99dc0d7d06da04e6cf8ac"
+    },
+    "docs/product/PRODUCT_VISION.md": {
+      "bytes": 6922,
+      "sha256": "f14e0579413c978d3f781aae3011bfbd9861a381123f7d6fd90dac91bcc8958d"
+    },
+    "docs/product/REQUIREMENTS.md": {
+      "bytes": 20278,
+      "sha256": "8f635705486f9aa8813ad032631215f7edd7c628c12b6de262af6c1ca8d9a974"
+    },
+    "docs/product/ROADMAP.md": {
+      "bytes": 12219,
+      "sha256": "0fc10ad66861bbc4931fed7548b5be4e7ea531977303a4c5094e47b1aad7c2a1"
+    },
+    "docs/review/m0-review.txt": {
+      "bytes": 27058,
+      "sha256": "389a69f2fae4e6528fccb4108a7bd05507d2564271cc1a4e23d414b0f870f56c"
+    },
+    "docs/review/m1-private-archive.txt": {
+      "bytes": 4894,
+      "sha256": "063649be17a16e8283d3baeffa0dfa62f73bfb57aaf3518b80aaefb1bb160061"
+    },
+    "docs/review/review-report.json": {
+      "bytes": 4627,
+      "sha256": "3d47325a98c94bdaade500307906349c79e85083f17da419e55cb0522366435d"
+    },
+    "docs/review/traceability.json": {
+      "bytes": 15760,
+      "sha256": "f42d487aabaae66b9dddebb35c4130e410c3d10c71cd38432a2f13060c5c84ef"
+    },
+    "infra/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "packages/contracts/private-archive.d.ts": {
+      "bytes": 10961,
+      "sha256": "d0db9b37f243e5b88014107d1f28be4787f29dabe08c5b56bd2fa1d8db68e228"
+    },
+    "packages/contracts/private-archive.yaml": {
+      "bytes": 7831,
+      "sha256": "edaf0f8c1ec4c70d4c5d918e0819e88c9fac63e345f61ad1d9adca000b7e5c21"
+    },
+    "services/.gitkeep": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "services/api/local/browser-test.mjs": {
+      "bytes": 3351,
+      "sha256": "bb3ebfad270a595af13f078d7a1ff06d1c2090a4906f495439914165c767666b"
+    },
+    "services/api/local/client.mjs": {
+      "bytes": 7964,
+      "sha256": "6bb0a4db3fe8c14053fbd4287a8bf7d96b373225d8b0aaf8912880653b8abeb1"
+    },
+    "services/api/local/page.css": {
+      "bytes": 684,
+      "sha256": "e363f6b534b5cd01f38fbc6571bb968a98d05a8e1c0c74cce65ace6b7c417f5e"
+    },
+    "services/api/local/page.js": {
+      "bytes": 3862,
+      "sha256": "a5e30bc48340458f2a9cf8d87c5a0be564dec44551f64ba8a0a8ee5c4b649172"
+    },
+    "services/api/migrations/001_private_archive.sql": {
+      "bytes": 7450,
+      "sha256": "46af38ffb19c766901b68a827b753bd49d42934e0fd4b66a6cf4b9f269c8c388"
+    },
+    "services/api/package-lock.json": {
+      "bytes": 56920,
+      "sha256": "6c128fc270200c36a2db7ad731220a268b3d72fcfdce9af1f4f42c2448ab8d72"
+    },
+    "services/api/package.json": {
+      "bytes": 696,
+      "sha256": "dbb3ebe961e9eedbbc9e9fc78d48fd59433bf22cab48bb092160b2cb50897465"
+    },
+    "services/api/src/identity.ts": {
+      "bytes": 1635,
+      "sha256": "3a7bfb1cc0866b149aa7cff427a0ed01f30a5174455133ad87d089d0d189ab3a"
+    },
+    "services/api/src/main.ts": {
+      "bytes": 3418,
+      "sha256": "2b09fe2e140c80e27f1213473e311633436dd44270198a91432049dc83eb9789"
+    },
+    "services/api/src/protocol.ts": {
+      "bytes": 4018,
+      "sha256": "fdecdf5c52150ba212ca8b42d405a76d47dd9f7cf6155a3ff4e2183d8b905776"
+    },
+    "services/api/src/store.ts": {
+      "bytes": 6699,
+      "sha256": "bc0c36dfb6cd06be9653a320232778a46e390ed9b76df97ea9b96b9c15c80620"
+    },
+    "services/api/tsconfig.json": {
+      "bytes": 283,
+      "sha256": "512486355888884a0073bd4238d007782aec885787902eac4f96c617e58323b5"
+    },
+    "tools/check_package.py": {
+      "bytes": 9327,
+      "sha256": "7e7cb514016cd6d2c62390e9ffce1a53753de0206eacace3d3f32ffe3736167d"
+    },
+    "tools/install_windows_toolchain.py": {
+      "bytes": 2575,
+      "sha256": "581ee72d422843c8c5248e8c594576da94e434e05edb4ec7d86382a43258e830"
+    },
+    "tools/m1-js/package-lock.json": {
+      "bytes": 93974,
+      "sha256": "ab1390253bb5f8f2ab80291afafceb763e175bea5282a531052ab219e6836aac"
+    },
+    "tools/m1-js/package.json": {
+      "bytes": 602,
+      "sha256": "626c732fb8144c98a7f6cee037a64bb70ec034fa4391ba0f314f0a9b7a828543"
+    },
+    "tools/run_private_archive.py": {
+      "bytes": 9023,
+      "sha256": "008f56db8a2fb03e139ecb3f7fdde921068235a87ab24f38d997d560be0a6d5b"
+    },
+    "tools/test_private_archive.py": {
+      "bytes": 7543,
+      "sha256": "9e8155d5085bfe27f24c0fa20a21dd8b85ab6cdc1bb68e6ea42e839f7e7867ec"
+    },
+    "tools/windows-toolchain.json": {
+      "bytes": 1232,
+      "sha256": "7a478e03d5bf0676c098ed291b7306006666ed7ab2225d08e1d5f0bc0a1e74d0"
+    },
+    "tools/windows-toolchain.ps1": {
+      "bytes": 2055,
+      "sha256": "6d1826c546257a9df195be1669e0de3927bf7134970326a02ee79a325535d71a"
+    }
+  }
+}

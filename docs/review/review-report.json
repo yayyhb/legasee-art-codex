@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1",
+  "date": "2026-12-01",
+  "packageVersion": "1.0",
+  "scope": "Consistency review of specification documents; no product validation or legal approval",
+  "sourceCoverage": {
+    "referenceConversationId": "6b0f3a06-43a4-83ed-88ef-a2d3fc5ae3f5",
+    "recoveredExchanges": 5,
+    "exactRequestedFilenamesVerified": true,
+    "earlierTurnsIndependentlyVerified": false,
+    "basis": "Current explicit request plus recovered final decisions; earlier-page attempt returned no turns",
+    "requiredFollowup": "M0 reconcile any supplied earlier decisions before final approved baseline"
+  },
+  "manualConsistencyReview": [
+    {
+      "topic": "Source authority and proposed implementation",
+      "finding": "Entry documents disclose source gap and distinguish binding principles from proposed stack/limits/policies; no feature claimed complete."
+    },
+    {
+      "topic": "Private access and capabilities",
+      "finding": "Resource controller, workspace owner, billing owner, room membership and steward rights are distinct; restricted boundaries cut ancestor allows, not valid denies; explicit export/publication scope required."
+    },
+    {
+      "topic": "Composite presentations and revocation",
+      "finding": "Requirements, schema, API and tests require intersection of source rights plus delivery rechecks; rendered bytes cannot bypass lost source rights; prior downloads/buffers acknowledged."
+    },
+    {
+      "topic": "Capsules and succession",
+      "finding": "Sealed payload restricted; availability differs from voluntary recipient opening; no inactivity/death-flag authorization; exact accepted mandates, independent review and dispute freeze."
+    },
+    {
+      "topic": "Public exhibition",
+      "finding": "Separate sanitized snapshots, current source rights, independent editorial/rights approval, correction/suspension and no popularity signals."
+    },
+    {
+      "topic": "Originals, AI and provenance",
+      "finding": "Originals preserved except governed erasure; derivatives separate; optional consented assistance, manual core and absolute prohibition of deceased simulation."
+    },
+    {
+      "topic": "Portable archival export",
+      "finding": "Authorized full originals/graph/provenance/recipes; offline local viewer; sealed/third-party exclusions; restore/import defaults restricted; manifest hashing avoids circular hashes."
+    },
+    {
+      "topic": "Business and continuity",
+      "finding": "Cancellation does not trigger deletion; funded retention/exit policy required; no unlimited guarantee; long-term tariffs gated pending reserves/legal review."
+    },
+    {
+      "topic": "Scope and platform delivery",
+      "finding": "R1 includes DE/EN, accessibility, actual Chromecast/AirPlay/TV-web tests; providers/GEDCOM/native-TV/AI/term plans separately gated and cannot be advertised as complete."
+    },
+    {
+      "topic": "Security and operational evidence",
+      "finding": "RLS plus API policy; isolated media jobs; legal/retention decisions open; all application tests not run and gates not passed; documented targets not measured service guarantees."
+    }
+  ],
+  "limitations": [
+    "Earlier conversation detail was not available; full historical agreement cannot be independently certified.",
+    "API is a Markdown contract, not validated OpenAPI; database model is logical, not executable migration DDL.",
+    "No application, device/cast, performance, penetration, recovery or legal test has run.",
+    "Provider permissions, technology versions, legal bases, retention terms, pricing/funding and device compatibility require the registered decisions.",
+    "Automated checks test file/link/identifier/hash consistency, not semantic proof or product compliance."
+  ],
+  "automatedDocumentationChecks": {
+    "packageValidation": "PASS",
+    "scope": "Documentation structure and integrity only; no application, device, security or legal tests",
+    "markdownFiles": 16,
+    "wordCount": 24971,
+    "checks": [
+      "Exactly 15 requested Markdown documents plus README",
+      "UTF-8, balanced fences, no writing placeholders and 29 local links",
+      "Canonical 24 requirements, 24 test scenarios, 12 workflows, 16 decisions and 6 gates",
+      "Traceability maps to canonical requirements/tests/workflows/documents; no gate marked passed",
+      "Entry documents disclose specification-only status"
+    ],
+    "errors": []
+  },
+  "integrityValidation": "Final checker also validates every manifest file hash; external ZIP round-trip verified by build."
+}

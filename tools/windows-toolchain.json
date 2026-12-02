@@ -1,0 +1,27 @@
+{
+  "node-24.23.0": {
+    "url": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip",
+    "sha256": "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772",
+    "binary": "node-v24.23.0-win-x64/node.exe"
+  },
+  "postgresql-18.7-2": {
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-2-windows-x64-binaries.zip",
+    "sha256": "74f3740a2e7844118857f297c2067d226f8f2b0652de96022ce54bb27cd60a79",
+    "binary": "pgsql/bin/postgres.exe"
+  },
+  "keycloak-26.8.2": {
+    "url": "https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.zip",
+    "sha256": "321ffee62ec28fab18fe885d8cd62cc814edce72a35cd062dc81b504c1a406b3",
+    "binary": "keycloak-26.8.2/bin/kc.bat"
+  },
+  "seaweedfs-4.56": {
+    "url": "https://github.com/seaweedfs/seaweedfs/releases/download/4.56/windows_amd64.zip",
+    "sha256": "b794397c569fbfc8395db88473a48cc8d28442d2f59156455f4d33159fba2fd1",
+    "binary": "weed.exe"
+  },
+  "ffmpeg-9.0.2": {
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip",
+    "sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
+    "binary": "ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe"
+  }
+}

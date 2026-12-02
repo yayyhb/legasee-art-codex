@@ -1,0 +1,114 @@
+// Loopback-only reference client for WF-01. Tokens never leave this server.
+import http from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import * as oidc from 'openid-client';
+
+const port = Number(process.env.LEGASEE_CLIENT_PORT), origin = 'http://127.0.0.1:' + port;
+const api = 'http://127.0.0.1:' + Number(process.env.LEGASEE_API_PORT);
+const issuer = process.env.LEGASEE_ISSUER;
+if (!/^http:\/\/127\.0\.0\.1:\d+\/realms\/legasee-local$/.test(issuer)) throw new Error('Expected local issuer');
+const config = await oidc.discovery(new URL(issuer), 'legasee-local-client',
+  process.env.LEGASEE_CLIENT_SECRET, undefined, {execute:[oidc.allowInsecureRequests,oidc.enableNonRepudiationChecks]});
+const callback = origin + '/client/callback';
+const browserJs = await readFile(new URL('./page.js',import.meta.url));
+const browserCss = await readFile(new URL('./page.css',import.meta.url));
+const sessions = new Map(), token = () => randomBytes(32).toString('base64url');
+const cookie = 'legasee' + port;
+function sessionCookie(res, id) {
+  res.setHeader('Set-Cookie',cookie+'='+id+'; Path=/client; HttpOnly; SameSite=Lax; Max-Age='+(id ? '600':'0'));
+}
+setInterval(()=>{for(const [id,s] of sessions) if(s.until<=Date.now()) sessions.delete(id);},30000).unref();
+const texts = {
+  de:['Privates Archiv','Anmelden','Arbeitsbereich','Arbeitsbereich anlegen','Archivtitel','Name der Person',
+      'Archiv für eine lebende Person anlegen','Meine Archive','Abmelden','Lokal · Nur synthetische Daten'],
+  en:['Private archive','Sign in','Workspace','Create workspace','Archive title','Person’s name',
+      'Create archive for a living person','My archives','Sign out','Local · Synthetic data only']
+};
+function page(lang,s) {
+  const [title,login,w,newW,a,p,newA,list,logout,note]=texts[lang];
+  return `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${title}</title><link rel="stylesheet" href="/client/page.css"><main><h1>${title}</h1><p>${note}</p><nav aria-label="Deutsch / English"><a href="?lang=de" lang="de">Deutsch</a> · <a href="?lang=en" lang="en">English</a></nav>
+  ${s ? `<form id="new-workspace"><label>${w} <input name="name" required maxlength="200"></label><button>${newW}</button></form>
+  <form id="new-archive"><label>${w} <select name="workspace" required></select></label>
+  <label>${a} <input name="title" required maxlength="200"></label>
+  <label>${p} <input name="person" required maxlength="200"></label><button>${newA}</button></form>
+  <h2>${list}</h2><ul id="archives"></ul><p role="status" id="status"></p><form method="post" action="/client/logout">
+  <input type="hidden" name="csrf" value="${s.csrf}"><button>${logout}</button></form><script src="/client/page.js" defer></script>`
+  : `<p><a href="/client/login?lang=${lang}">${login}</a></p>`}</main></html>`;
+}
+async function body(req) {
+  const chunks=[]; let bytes=0;
+  for await (const chunk of req) { bytes+=chunk.length; if(bytes>8192) throw new Error(); chunks.push(chunk); }
+  return Buffer.concat(chunks).toString('utf8');
+}
+const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36})?)?)?)$/;
+http.createServer(async(req,res)=>{
+  const lang = req.headers['accept-language']?.startsWith('en')?'en':'de';
+  const fail=(n)=>{res.statusCode=n; res.end(lang==='de'?'Anfrage nicht verfügbar':'Request unavailable');};
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  const redirect=(to)=>{res.writeHead(303,{Location:to});res.end();};
+  try {
+    if(req.headers.host!==new URL(origin).host) return fail(400);
+    const url=new URL(req.url,origin), path=url.pathname;
+    const id=req.headers.cookie?.split('; ').find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    let s=sessions.get(id);
+    if(s && s.until<=Date.now()){sessions.delete(id);s=undefined;}
+    const locale=url.searchParams.get('lang')==='en'?'en':url.searchParams.get('lang')==='de'?'de':s?.lang??lang;
+    if(req.method==='GET' && path==='/client/') {
+      res.setHeader('content-type','text/html; charset=utf-8');return res.end(page(locale,s?.tokens?s:null));
+    }
+    if(req.method==='GET' && path==='/client/page.js') {
+      res.setHeader('content-type','text/javascript; charset=utf-8');return res.end(browserJs);
+    }
+    if(req.method==='GET' && path==='/client/page.css') {
+      res.setHeader('content-type','text/css; charset=utf-8');return res.end(browserCss);
+    }
+    if(req.method==='GET' && path==='/client/login'){
+      if(sessions.size>=500) return fail(429);
+      if(id) sessions.delete(id);
+      const state=oidc.randomState(),nonce=oidc.randomNonce(),verifier=oidc.randomPKCECodeVerifier(),key=token();
+      const target=oidc.buildAuthorizationUrl(config,{redirect_uri:callback,response_type:'code',scope:'openid email',
+        state,nonce,code_challenge:await oidc.calculatePKCECodeChallenge(verifier),code_challenge_method:'S256',ui_locales:locale});
+      sessions.set(key,{state,nonce,verifier,lang:locale,until:Date.now()+180000});
+      sessionCookie(res,key);return redirect(target.href);
+    }
+    if(req.method==='GET' && path==='/client/callback'){
+      if(!s?.verifier) return fail(401);
+      sessions.delete(id);
+      const tokens=await oidc.authorizationCodeGrant(config,url,{expectedState:s.state,expectedNonce:s.nonce,pkceCodeVerifier:s.verifier,idTokenExpected:true});
+      const key=token();
+      sessions.set(key,{tokens,lang:s.lang,csrf:token(),until:Date.now()+Math.min(tokens.expires_in??60,600)*1000});
+      sessionCookie(res,key);return redirect('/client/?lang='+s.lang);
+    }
+    if(!s?.tokens) return fail(401);
+    if(req.method==='POST' && req.headers.origin!==origin) return fail(403);
+    if(req.method==='POST' && path==='/client/logout'){
+      if(new URLSearchParams(await body(req)).get('csrf')!==s.csrf) return fail(403);
+      sessions.delete(id);sessionCookie(res,'');
+      if(s.tokens.refresh_token) await fetch(issuer+'/protocol/openid-connect/logout',{method:'POST',redirect:'error',
+        signal:AbortSignal.timeout(4000),body:new URLSearchParams({client_id:'legasee-local-client',client_secret:process.env.LEGASEE_CLIENT_SECRET,refresh_token:s.tokens.refresh_token})});
+      return redirect('/client/?lang='+locale);
+    }
+    const upstream=path.slice('/client/api'.length);
+    if(!path.startsWith('/client/api/') || !paths.test(upstream) || !['GET','POST'].includes(req.method)) return fail(404);
+    const headers={Authorization:'Bearer '+s.tokens.access_token,'Accept-Language':lang};
+    let data;
+    if(req.method==='POST'){
+      if(req.headers['x-csrf-token']!==s.csrf) return fail(403);
+      headers['Idempotency-Key']=req.headers['idempotency-key']??''; headers['Content-Type']='application/json'; data=await body(req);
+    }
+    const r=await fetch(api+upstream+url.search,{method:req.method,headers,body:data,redirect:'error',signal:AbortSignal.timeout(8000)});
+    for(const k of ['content-type','content-language','etag','location']) if(r.headers.has(k)) res.setHeader(k,r.headers.get(k));
+    res.statusCode=r.status;res.end(Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    // Keep diagnostics to library error codes. Messages can contain private URLs or tokens.
+    const code=typeof e.code==='string' && /^(?:OAUTH|ERR)_[A-Z_]{1,60}$/.test(e.code)?e.code:'REQUEST_FAILED';
+    const reason=['invalid_client','invalid_grant','unauthorized_client','invalid_request'].includes(e.error)?e.error:'';
+    console.error('Local client:',code,reason);
+    if(!res.headersSent) fail(400); else res.end();
+  }
+}).listen(port,'127.0.0.1');
