@@ -45,7 +45,9 @@ Entry: authenticated, verified account; consent to applicable terms separately f
 
 ## WF-02 — local intake and preservation
 
-A separate host fixture exercises a structural validator for canonical 8 kHz, mono, 16-bit PCM WAV. The validator reads the staged input under Windows isolation and returns a fixed verdict. Live upload validation and promotion require a broker authorized for the current lease and source. [Validation fixture](../review/m1-media-sandbox.txt)
+Each new synthetic upload also enters the local malware queue regardless of declared MIME or format verdict. Any scanner error, stale lease or changed authority leaves the source in quarantine. Positive acceptance on the target Windows isolation profile and promotion to private original storage remain open. [Screening evidence](../review/m1-malware-screening.txt)
+
+A separate host fixture exercises a structural validator for canonical 8 kHz, mono, 16-bit PCM WAV. The authorized broker runs this check on a staged input under Windows isolation. For a structural match, it renews the lease and launches FFmpeg in a fresh AppContainer. A new positive verdict requires the SHA-256 of every decoded sample to match the canonical WAV payload. A decoder error leaves the job eligible for the existing bounded retry. [Validation fixture](../review/m1-media-sandbox.txt)
 
 The local synthetic increment reaches encrypted quarantine. An archive controller can reserve a file, submit its bytes, inspect the session status, retry or cancel an incomplete upload. Completion queues one validation job. A broker claim or heartbeat requires the original controller's current rights and matching versions. The browser reports a pending result, a matching canonical PCM WAV or an unsupported format in German and English. A structural match keeps the original bytes in quarantine. Only the current uploader with the matching authority snapshot can read a verdict. Promotion remains open. [Intake scope and tests](../review/m1-quarantine.txt)
 

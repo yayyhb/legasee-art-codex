@@ -1,10 +1,14 @@
 # Roadmap, decisions and release gates
 
+D-15 local engineering decision, 2026-12-03. Screen new synthetic uploads using a separately pinned ClamAV process with a private signature snapshot. Keep the queue and evidence independent of the format verdict. Acceptance requires a real isolated scan before work can rely on a malware result for private original promotion. Windows library loading and separate-account acceptance remain open. [Screening evidence](../review/m1-malware-screening.txt)
+
 **M0 is complete. G0 passed on 2026-12-02 for local M1 development with synthetic data.** The [M0 decision and evidence record](../review/m0-review.txt) identifies the accountable owner, delegated reviewer, technical decisions and limits. G1–G5 remain NOT PASSED.
 
 M1 includes local sign-in, private archive creation and one-part uploads to encrypted quarantine. The fixture uses a 1 MiB file limit, a 4 MiB workspace budget, at most 64 charged sessions and a 15-minute incomplete-session lifetime. These are reversible local D-10 test settings. D-10 product limits remain open. The next WF-02 dependencies are acceptance under a dedicated D-11 Windows identity, broader media safety checks and authorized promotion to private original storage. [Private archive evidence](../review/m1-private-archive.txt) · [Quarantine evidence](../review/m1-quarantine.txt)
 
 Local D-11/D-15 implementation decision, 2026-12-03. Record the canonical PCM structure check as a private verdict on the job. Keep accepted and unsupported bytes in quarantine. A 30-second renewable lease fences execution and result commit. Recheck the original authority snapshot before returning a verdict. The automated run uses a disposable same-profile key. Separate-profile operation, key recovery and authorized promotion require further evidence. [Integrated validation record](../review/m1-validation.txt)
+
+D-15 local PCM recipe 1, 2026-12-03. After structural validation, a separately isolated FFmpeg 9.0.2 process decodes the complete track. The broker records a private recipe version after the decoded and original PCM digests match. Malware screening, dedicated-account acceptance and promotion remain open. [Decoder evidence](../review/m1-pcm-decode.txt)
 
 ## Milestones
 

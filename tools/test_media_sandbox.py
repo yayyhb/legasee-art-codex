@@ -1,9 +1,9 @@
 """D-15 host acceptance, synthetic probe only. Windows x64, offline Go build."""
-import csv
 import io
+import ctypes
+import msvcrt
 import os
 from pathlib import Path
-import re
 import shutil
 import socket
 import subprocess
@@ -11,8 +11,10 @@ import tempfile
 import wave
 from unittest.mock import patch
 
-from windows_media_sandbox import profile, run_probe
-from validation_runtime import SYSTEM, acl, compile_worker, worker_scope
+import windows_media_sandbox as sandbox
+from windows_media_sandbox import profile, run_digest, run_probe
+from validation_runtime import acl, compile_worker, decoded_samples_match, worker_scope
+from validation_service import current_sid, private_directory
 
 
 def pcm_fixture(data):
@@ -43,14 +45,59 @@ def verify_wave(work, validator):
     print("PASS two accepted PCM fixtures, six rejections and byte-exact inputs", flush=True)
 
 
+def verify_decoder(work, probe):
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, "rb") as reader, os.fdopen(write_fd, "wb") as sentinel, worker_scope(work, probe) as (sid, folder):
+        os.set_handle_inheritable(msvcrt.get_osfhandle(sentinel.fileno()), True)
+        resume_thread = sandbox.resume
+
+        def verify_before_resume(thread):
+            # At this point Windows has populated the suspended child's handle
+            # table. The pipe breaks only if the parent held the last writer.
+            sentinel.close()
+            available = sandbox.dword()
+            ok = sandbox.peek_pipe(msvcrt.get_osfhandle(reader.fileno()), None, 0, None, ctypes.byref(available), None)
+            if ok or ctypes.get_last_error() != 109:  # ERROR_BROKEN_PIPE
+                raise RuntimeError("An unrelated inheritable writer survived process creation")
+            return resume_thread(thread)
+
+        with patch.object(sandbox, "resume", verify_before_resume):
+            result = run_digest(probe, ["digest"], sid, folder, 5000)
+        if result != (0, b"SHA256="+b"0"*64+b"\n"):
+            raise RuntimeError(f"Digest channel or handle isolation failed (exit {result[0]})")
+        if run_digest(probe, ["digest-extra"], sid, folder, 5000) != (0, None):
+            raise RuntimeError("Oversized digest record accepted")
+        if run_digest(probe, ["digest-blocked"], sid, folder, 1500) != (None, None):
+            raise RuntimeError("Full digest pipe did not reach wall deadline")
+    print("PASS explicit digest handles, unrelated inheritable writer excluded, excessive and blocked output rejected", flush=True)
+
+    pattern = bytes(range(256))
+    for pcm in (pattern[:2], (pattern*4096)[:-44]):
+        source = pcm_fixture(pcm)
+        with tempfile.TemporaryDirectory(dir=work, prefix="decode-") as tmp:
+            stage = Path(tmp)
+            if not decoded_samples_match(stage, source) or (stage/"input.bin").read_bytes() != source:
+                raise RuntimeError("Decoded samples or source bytes changed")
+    with tempfile.TemporaryDirectory(dir=work, prefix="decode-") as tmp:
+        with patch("validation_runtime.run_digest", return_value=(0, b"SHA256="+b"0"*64+b"\n")):
+            if decoded_samples_match(Path(tmp), source):
+                raise RuntimeError("Wrong audio digest was accepted")
+    with tempfile.TemporaryDirectory(dir=work, prefix="decode-") as tmp:
+        with patch("validation_runtime.binary", return_value=probe):
+            try:
+                decoded_samples_match(Path(tmp), source)
+            except RuntimeError as err:
+                if str(err)!="Decoder build mismatch":
+                    raise
+            else:
+                raise RuntimeError("Unpinned executable was accepted")
+    print("PASS FFmpeg PCM hashes at 46 bytes and 1 MiB, unchanged source, digest and build mismatch rejection", flush=True)
+
+
 def verify():
     with tempfile.TemporaryDirectory(prefix="legasee-lpac-") as tmp:
         work = Path(tmp).resolve()
-        identity = subprocess.check_output([SYSTEM/"whoami.exe", "/user", "/fo", "csv", "/nh"], text=True)
-        owner = next(csv.reader(identity.splitlines()))[1]
-        if not re.fullmatch(r"S-1-(?:\d+-)+\d+", owner):
-            raise RuntimeError("Cannot identify fixture owner")
-        acl(work, "/inheritance:r", "/grant:r", f"*{owner}:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F")
+        private_directory(work, current_sid())
         exe = compile_worker(work, "tools/fixtures/confinement_windows.go", "probe.exe")
         validator = compile_worker(work, "services/validator/wave_windows.go", "validate.exe")
         for name in ("input.bin", "peer.bin", "broker.bin", "all-apps.bin"):
@@ -100,6 +147,7 @@ def verify():
                 raise RuntimeError(f"CPU-bound worker did not signal the job limit ({status})")
         print("PASS job termination at wall and CPU time limits", flush=True)
         verify_wave(work, validator)
+        verify_decoder(work, exe)
 
 
 if __name__ == "__main__":

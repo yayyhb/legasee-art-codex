@@ -19,6 +19,7 @@ def verify_queue(sql, workspace, owner, media, upload, validate_one):
                "OR has_table_privilege('legasee_validation_broker','legasee.upload_session','select') "
                "OR has_table_privilege('legasee_validation_broker','legasee.validation_job','update') "
                "OR has_function_privilege('legasee_api','legasee.validation_source(uuid,integer)','execute') "
+               "OR has_function_privilege('legasee_api','legasee.finish_pcm_decode(uuid,integer)','execute') "
                "OR has_function_privilege('legasee_api','legasee.finish_validation(uuid,integer,text)','execute');") == "f"
     # Move unrelated browser fixtures outside the due window in this disposable DB.
     sql(f"UPDATE legasee.validation_job SET available_at=now()+interval '1 day' WHERE workspace_id<>'{workspace}';")
@@ -57,6 +58,7 @@ def verify_queue(sql, workspace, owner, media, upload, validate_one):
     changed = event_for(asset)
     assert claim() == f"{changed}|1"
     sql(f"UPDATE legasee.resource SET version=version+1 WHERE id='{asset}';")
+    assert broker(f"SELECT legasee.finish_pcm_decode('{changed}',1);")=="f"
     assert broker(f"SELECT legasee.finish_validation('{changed}',1,'pcm_match');")=="f"
     assert broker(f"SELECT count(*) FROM legasee.validation_source('{changed}',1);")=="0"
     assert sql(f"SELECT state FROM legasee.validation_job WHERE event_id='{changed}';") == "cancelled"
@@ -93,3 +95,37 @@ def verify_queue(sql, workspace, owner, media, upload, validate_one):
                "AND event_type='media.validation_completed';")=="1"
     print("PASS integrity failure, revoked verdict, atomic verdict rollback and single result on retry",flush=True)
     return fresh
+
+
+def verify_decode_commit(sql, upload, validate_one):
+    from test_media_sandbox import pcm_fixture
+    sample = pcm_fixture(bytes(range(128)))
+    asset = upload(sample)
+    where = f"WHERE media_id='{asset}'"
+    events = f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{asset}' AND event_type='media.validation_completed';"
+    for attempt in (1, 2):
+        if attempt == 2:
+            sql("ALTER TABLE legasee.validation_job ADD CONSTRAINT fixture_recipe_failure "
+                "CHECK(pcm_decode_recipe IS NULL) NOT VALID;")
+        try:
+            validate_one(legacy_receipt=attempt==1)
+        except RuntimeError as err:
+            assert str(err) == "Validation broker operation failed"
+        else:
+            raise AssertionError("Unexpected decoder success")
+        finally:
+            if attempt == 2:
+                sql("ALTER TABLE legasee.validation_job DROP CONSTRAINT fixture_recipe_failure;")
+        assert sql(f"SELECT state,attempt,verdict IS NULL,pcm_decode_recipe IS NULL FROM legasee.validation_job {where};")==f"running|{attempt}|t|t"
+        assert sql(events)=="0"
+        sql(f"UPDATE legasee.validation_job SET available_at=now(),lease_until=now() {where};")
+    assert validate_one()=="completed"
+    assert sql(f"SELECT attempt,verdict,pcm_decode_recipe FROM legasee.validation_job {where};")=="3|pcm_match|1"
+    assert sql(events)=="1"
+
+    older = upload(sample)
+    event = sql("SET ROLE legasee_validation_broker; SELECT event_id FROM legasee.claim_validation();")
+    assert sql(f"SET ROLE legasee_validation_broker; SELECT legasee.finish_validation('{event}',1,'pcm_match');")=="t"
+    assert sql(f"SET ROLE legasee_validation_broker; SELECT legasee.finish_pcm_decode('{event}',1);")=="f"
+    assert sql(f"SELECT verdict,pcm_decode_recipe IS NULL FROM legasee.validation_job WHERE media_id='{older}';")=="pcm_match|t"
+    print("PASS isolated PCM evidence, legacy receipt rejection, atomic marker rollback/retry and historical verdict", flush=True)

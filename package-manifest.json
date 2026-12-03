@@ -29,32 +29,32 @@
       "sha256": "aef9c3d192518f123e7ff4f28bc2059674cf8f4466b3e4da0c8bad04395a906a"
     },
     "README.md": {
-      "bytes": 9370,
-      "sha256": "9b8df56a36ea787d5b2c749f017d4d887c891ac9f09c3a67b7ea6966aa0263a9"
+      "bytes": 9885,
+      "sha256": "de6f598b99a7397eba907e6bfdb540da5ce707f65f993f191c1f84b04b11cb8e"
     },
     "apps/.gitkeep": {
       "bytes": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "docs/engineering/API_SPECIFICATION.md": {
-      "bytes": 26268,
-      "sha256": "cd2e67d286648cf7f0c58c280129dc214f8755647d677e7d27bda9101dc4f1e7"
+      "bytes": 26643,
+      "sha256": "77e65645b812049ec633d94f18b9352462b1f49b50c8b1f154a78e72389911e1"
     },
     "docs/engineering/ARCHITECTURE.md": {
-      "bytes": 14220,
-      "sha256": "87c56de44fe23b0a1531ab67499ad746116391f07372c230bdd31075edb67a40"
+      "bytes": 15175,
+      "sha256": "711a7836ede467b65aa6f9ffec9ec717e7e45a50cefcde3a073bc7787c8faba2"
     },
     "docs/engineering/DATABASE.md": {
-      "bytes": 31636,
-      "sha256": "1447c0c573d2513e96c11ebcdb85cce28f2262b7c85fb9fa46236311abeca5ba"
+      "bytes": 32405,
+      "sha256": "4129f36c51e7b9a04da0bc76266088f7a9b56124c7550b70321ecb65b4db31bc"
     },
     "docs/engineering/DEPLOYMENT.md": {
-      "bytes": 20518,
-      "sha256": "e29518fe3bb126bed2403b17504b3e3d71cc220eba23292b3c99c008141151ad"
+      "bytes": 23029,
+      "sha256": "ea6309d1784f0f08c60b341d533eb20a0b9ccd7c4a7a0ae490c09a851a267780"
     },
     "docs/engineering/TESTING.md": {
-      "bytes": 14242,
-      "sha256": "b9ee2ae8ac28424670080770d3d8e7dc8211e02c82261fbdb02a47e10f64f01a"
+      "bytes": 14807,
+      "sha256": "a1f78f1c13d03cbdba70163424fdbd1c6a21f852c58ddd21e77564f9fad4184e"
     },
     "docs/governance/DIGITAL_LEGACY.md": {
       "bytes": 14695,
@@ -81,12 +81,12 @@
       "sha256": "f14e0579413c978d3f781aae3011bfbd9861a381123f7d6fd90dac91bcc8958d"
     },
     "docs/product/REQUIREMENTS.md": {
-      "bytes": 21282,
-      "sha256": "7c6e21c06491866742199b2596c29fa0c9561ce12eb797fd8ce60c7fecb2e2c8"
+      "bytes": 21806,
+      "sha256": "638d0496937f7a289070c414c4412bbb306a82e0c0c70410b0ea2f1db61c68ff"
     },
     "docs/product/ROADMAP.md": {
-      "bytes": 13857,
-      "sha256": "0244d84972078a6bdf7b290322e8e2da3c28f922cc30c88ceba38f8d4a4da66d"
+      "bytes": 14666,
+      "sha256": "0207e0d77f53189c0f06d534981554dc8aa2e1e5538b65c1afc256f92cb2f2e2"
     },
     "docs/review/m0-review.txt": {
       "bytes": 27058,
@@ -96,9 +96,17 @@
       "bytes": 3245,
       "sha256": "21d65f69c39e1fdff80133f7c8143fa1ebebfdb980659ffc20a0c3de361b6be5"
     },
+    "docs/review/m1-malware-screening.txt": {
+      "bytes": 4445,
+      "sha256": "17230c12414591cea7c62fdca2f6538c710f54938130184e4ff62ca0715c98d7"
+    },
     "docs/review/m1-media-sandbox.txt": {
       "bytes": 4694,
       "sha256": "44b2153c536c8bd29daad299ffb8053692f423481aa68e4c90d46e8f92b04791"
+    },
+    "docs/review/m1-pcm-decode.txt": {
+      "bytes": 4261,
+      "sha256": "00a2645181c8d047ab8eec1008c6971470b2efef026db64b3e6828556c5617e4"
     },
     "docs/review/m1-private-archive.txt": {
       "bytes": 4894,
@@ -117,8 +125,8 @@
       "sha256": "3d47325a98c94bdaade500307906349c79e85083f17da419e55cb0522366435d"
     },
     "docs/review/traceability.json": {
-      "bytes": 17589,
-      "sha256": "3a0bcd3549e87deb144cec957133c4b1724ebce242c13f37cf506843dbe8f53b"
+      "bytes": 18133,
+      "sha256": "c9e29d359fe6881e0a08e53ea7e196378a3435d4dd8c55c5cb8ddb4ec933cbcd"
     },
     "infra/.gitkeep": {
       "bytes": 0,
@@ -161,8 +169,8 @@
       "sha256": "5efc1d02fbbec5ddf7e1b50df164fc1a6c33bf6d9dda81084bfe8b2d98d80452"
     },
     "services/api/local/validation-broker.mjs": {
-      "bytes": 5874,
-      "sha256": "30132cfeffa589335735209d8ad9e6882340cc7347ecb6ffc1edc91839d1fb47"
+      "bytes": 7823,
+      "sha256": "ba606a1f4756e6f385e58d0aa343d42f84fd919bf132d076816dac8eba37bda1"
     },
     "services/api/migrations/001_private_archive.sql": {
       "bytes": 7450,
@@ -179,6 +187,14 @@
     "services/api/migrations/004_validation_result.sql": {
       "bytes": 2989,
       "sha256": "f988e3352affd695ad0a332e83b3d17c27e18c0b52b8152c7bb6f489f04b2dc3"
+    },
+    "services/api/migrations/005_pcm_decode.sql": {
+      "bytes": 1125,
+      "sha256": "0900355b452c8d5f3edd6ea2f535ed0d9fae56557f69e7e0b294f2c13e13eecb"
+    },
+    "services/api/migrations/006_malware_screening.sql": {
+      "bytes": 5886,
+      "sha256": "0ffcef09a1cf0e0853340cb947270d59cde74dc7c79a195ca3dee35a5596de23"
     },
     "services/api/package-lock.json": {
       "bytes": 72408,
@@ -221,12 +237,16 @@
       "sha256": "7e7cb514016cd6d2c62390e9ffce1a53753de0206eacace3d3f32ffe3736167d"
     },
     "tools/fixtures/confinement_windows.go": {
-      "bytes": 4266,
-      "sha256": "ecbea820ce94de3eda4769bfa55c4574ef0176c1950e72d31f5863523b57159e"
+      "bytes": 4591,
+      "sha256": "3d78cd375198288100f86612bddf7695cc3a13ca00a1a7cb69da10e71c1f28a6"
     },
     "tools/install_windows_toolchain.py": {
-      "bytes": 2575,
-      "sha256": "581ee72d422843c8c5248e8c594576da94e434e05edb4ec7d86382a43258e830"
+      "bytes": 2862,
+      "sha256": "6f0007163f20e44e9e182b84053178210e160b5abc29697433cc3a81d9b04893"
+    },
+    "tools/local_malware_scan.py": {
+      "bytes": 5524,
+      "sha256": "02affef5ece9b05521f404b8b64c48ba637ba6deb11d939aec83765aad404ce4"
     },
     "tools/m1-js/package-lock.json": {
       "bytes": 93974,
@@ -237,48 +257,52 @@
       "sha256": "626c732fb8144c98a7f6cee037a64bb70ec034fa4391ba0f314f0a9b7a828543"
     },
     "tools/run_private_archive.py": {
-      "bytes": 15260,
-      "sha256": "77f1762e0947da9f0dc5be97be4fb5ddde0bb11c8ef21e8c9692ee1c6af2ec61"
+      "bytes": 15314,
+      "sha256": "6f984b8cd925c92b9b41fcbe97b34a7d17ec64d19d21694bef897a12154ef312"
+    },
+    "tools/test_malware_screening.py": {
+      "bytes": 8663,
+      "sha256": "bfc458090548b27e483e0c61fea337d1eeb97b450d0cf4d3e60370b4ddf3bf17"
     },
     "tools/test_media_sandbox.py": {
-      "bytes": 5341,
-      "sha256": "e08dec9a86069f3ebdbee1480a716753530b7e31a0601a93c10b3249aec20650"
+      "bytes": 8079,
+      "sha256": "01f06b4c78ce4b159123c849dacaf1c1392d44a2d119ef6e2a3f8374a9983472"
     },
     "tools/test_private_archive.py": {
-      "bytes": 8030,
-      "sha256": "d190875fd867ddc11156d1f7cf1581503058adf431b7b24ecaa8376ca15dd3c0"
+      "bytes": 8545,
+      "sha256": "8d367a8f0e88f70e836e4d8ef058e1e0c7db2de6651d10ebbba5cea6557d9479"
     },
     "tools/test_quarantine.py": {
-      "bytes": 7989,
-      "sha256": "06c9bb891febb3cca7fe09a022a9b93cbaec2c07e45c239a3b0d0aacea6b6e4b"
+      "bytes": 9019,
+      "sha256": "da268931fdb02afa7cae1742dec46bc1a671948e2c1fbb36169ff60277518ce4"
     },
     "tools/test_validation_custody.py": {
-      "bytes": 15287,
-      "sha256": "a6f17e3a18b7d8e073aaa2f0d54dae62f48b026a95fda2a7ba92c122e265a5dd"
+      "bytes": 15438,
+      "sha256": "f6dfcc9b9c935c70e0c81e3b549f6492c3503ff508e689c1d094bc4f0cea2b1f"
     },
     "tools/test_validation_queue.py": {
-      "bytes": 5577,
-      "sha256": "2f6d163dee4434d9e50bfe55be9e83275955e4a5605f6e71c1c30db2b7791e90"
+      "bytes": 7782,
+      "sha256": "74891b6df1f6ffbb4da630bf0514fffc5af2fdae21159d6429288875011d6885"
     },
     "tools/validation_runtime.py": {
-      "bytes": 3432,
-      "sha256": "15e211c7c39692383ecbf368eae65de275a9a2f94030c4737af165551fe7641e"
+      "bytes": 5626,
+      "sha256": "955c3f8108c17a2f48b4d3bca2f45606321bf0b0b48fe9a729c38a34f6ce6a62"
     },
     "tools/validation_service.py": {
-      "bytes": 8958,
-      "sha256": "637179b052bc82d764bd3d929d7c2aa95fce1827bceda402a2f13babbc195510"
+      "bytes": 11937,
+      "sha256": "5162db8b9971109865b3aa5fd1a9b053b0ebfdfd5d8efdd6c98d796cd5e4beda"
     },
     "tools/windows-toolchain.json": {
-      "bytes": 1232,
-      "sha256": "7a478e03d5bf0676c098ed291b7306006666ed7ab2225d08e1d5f0bc0a1e74d0"
+      "bytes": 1696,
+      "sha256": "3b4436317e3a98f839bb9b37f57f9997a5bca0b23fe2086201bdb5146062a6c7"
     },
     "tools/windows-toolchain.ps1": {
-      "bytes": 2055,
-      "sha256": "6d1826c546257a9df195be1669e0de3927bf7134970326a02ee79a325535d71a"
+      "bytes": 2101,
+      "sha256": "b7bffca44999a9c595037abed97db5ee02d62c11ba605528360389ca85771385"
     },
     "tools/windows_media_sandbox.py": {
-      "bytes": 11568,
-      "sha256": "ace55caf1cf792af5b1201af2b2d263321cef7aeabcfbb434bca1f654a502110"
+      "bytes": 13880,
+      "sha256": "e541e9782d0d37269705469cb30d90ca761bd9d6ba38da10b7f7c0b71ad17d3a"
     }
   }
 }

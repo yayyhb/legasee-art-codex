@@ -1,7 +1,8 @@
-"""Windows x64 launch primitives for the synthetic D-15 confinement test."""
+"""Windows x64 launch primitives for local D-15 workers and confinement checks."""
 import ctypes as c
 from ctypes import wintypes as w
 from contextlib import contextmanager, ExitStack
+import msvcrt
 import os
 from pathlib import Path
 import re
@@ -35,6 +36,7 @@ close = api(kernel, "CloseHandle", w.BOOL, handle)
 wait = api(kernel, "WaitForSingleObject", dword, handle, dword)
 terminate = api(kernel, "TerminateJobObject", w.BOOL, handle, w.UINT)
 exit_code = api(kernel, "GetExitCodeProcess", w.BOOL, handle, c.POINTER(dword))
+peek_pipe = api(kernel, "PeekNamedPipe", w.BOOL, handle, ptr, dword, ptr, c.POINTER(dword), ptr)
 times = api(kernel, "GetProcessTimes", w.BOOL, handle, *([c.POINTER(w.FILETIME)] * 4))
 resume = api(kernel, "ResumeThread", dword, handle)
 open_token = api(advapi, "OpenProcessToken", w.BOOL, handle, dword, c.POINTER(handle))
@@ -111,7 +113,7 @@ class Capabilities(c.Structure):
 
 class StartupInfoEx(c.Structure):
     _fields_ = [("cb", dword), ("reserved", ptr), ("desktop", ptr), ("title", ptr),
-                ("position_size_flags", dword * 8), ("show", w.WORD), ("reserved_size", w.WORD),
+                ("position_size", dword * 7), ("flags", dword), ("show", w.WORD), ("reserved_size", w.WORD),
                 ("reserved_bytes", ptr), ("stdin", handle), ("stdout", handle), ("stderr", handle),
                 ("attributes", ptr)]
 
@@ -173,8 +175,8 @@ def seal_profile(profile_dir):
                    check=True, capture_output=True, timeout=20)
 
 
-def run_probe(executable, arguments, sid, profile_dir, timeout_ms):
-    """Run a trusted, locally built fixture executable with an allowlisted environment.
+def run_probe(executable, arguments, sid, profile_dir, timeout_ms, *, std_handles=None, memory_mib=96, cpu_seconds=2, cwd=None):
+    """Run a trusted executable in the supplied AppContainer with an allowlisted environment.
 
     Return its exit code, None for a wall timeout, or 'cpu_limit' for a measured quota kill.
     """
@@ -187,17 +189,18 @@ def run_probe(executable, arguments, sid, profile_dir, timeout_ms):
         limits = ExtendedLimits()
         # Job-wide user time, active process count, job commit, kill on last handle close.
         limits.basic.flags = 0x4 | 0x8 | 0x200 | 0x2000
-        limits.basic.job_cpu = 2 * 10_000_000
+        limits.basic.job_cpu = cpu_seconds * 10_000_000
         limits.basic.process_count = 1
-        limits.job_memory = 96 * 1024 * 1024
+        limits.job_memory = memory_mib * 1024 * 1024
         checked(set_limits(job, 9, c.byref(limits), c.sizeof(limits)), "SetInformationJobObject")
 
         needed = size()
-        init_attrs(None, 3, 0, c.byref(needed))
+        attribute_count = 4 if std_handles is not None else 3
+        init_attrs(None, attribute_count, 0, c.byref(needed))
         if c.get_last_error() != 122 or not needed.value:
             raise RuntimeError("Cannot size process attributes")
         attrs = c.create_string_buffer(needed.value)
-        checked(init_attrs(attrs, 3, 0, c.byref(needed)), "InitializeProcThreadAttributeList")
+        checked(init_attrs(attrs, attribute_count, 0, c.byref(needed)), "InitializeProcThreadAttributeList")
         cleanup.callback(free_attrs, attrs)
         caps, opt_out, job_handle = Capabilities(sid, None, 0, 0), dword(1), handle(job)
         for attribute, value in ((0x20009, caps), (0x2000F, opt_out), (0x2000D, job_handle)):
@@ -205,6 +208,12 @@ def run_probe(executable, arguments, sid, profile_dir, timeout_ms):
                     "UpdateProcThreadAttribute")
 
         startup = StartupInfoEx(cb=c.sizeof(StartupInfoEx), attributes=c.cast(attrs, ptr))
+        if std_handles is not None:
+            inherited = (handle * 3)(*std_handles)
+            checked(set_attr(attrs, 0, 0x20002, c.byref(inherited), c.sizeof(inherited), None, None),
+                    "UpdateProcThreadAttribute(handle list)")
+            startup.flags = 0x100  # STARTF_USESTDHANDLES
+            startup.stdin, startup.stdout, startup.stderr = std_handles
         child = ProcessInfo()
         cmd = c.create_unicode_buffer(subprocess.list2cmdline([str(executable), *arguments]))
         system_root = Path(os.environ["SystemRoot"])
@@ -212,10 +221,10 @@ def run_probe(executable, arguments, sid, profile_dir, timeout_ms):
         paths = {"APPDATA": ac, "LOCALAPPDATA": ac, "SystemRoot": system_root,
                  "TEMP": ac/"Temp", "TMP": ac/"Temp", "USERPROFILE": profile_dir}
         env = c.create_unicode_buffer("".join(f"{key}={value}\0" for key, value in paths.items()))
-        # No inherited handles. LPAC, zero capabilities and limits apply at creation.
+        # LPAC, zero capabilities and job limits apply at creation.
         flags = 0x00080000 | 0x00000400 | 0x08000000 | 0x00000004
-        checked(create_process(str(executable), cmd, None, None, False, flags, env,
-                               str(executable.parent), c.byref(startup), c.byref(child)), "CreateProcess")
+        checked(create_process(str(executable), cmd, None, None, std_handles is not None, flags, env,
+                               str(cwd or executable.parent), c.byref(startup), c.byref(child)), "CreateProcess")
         cleanup.callback(close, child.process)
         cleanup.callback(close, child.thread)
         verify_token(child.process, sid)
@@ -243,3 +252,31 @@ def run_probe(executable, arguments, sid, profile_dir, timeout_ms):
                 raise RuntimeError(f"Quota exit before CPU budget ({user_ticks} ticks)")
             return "cpu_limit"
         return result.value
+
+
+def run_captured(executable, arguments, sid, profile_dir, timeout_ms, *, maximum, combined=False, **limits):
+    """Wait for exit before reading a bounded record from the finite pipe."""
+    with ExitStack() as cleanup:
+        reader, writer = os.pipe()
+        cleanup.callback(os.close, reader)
+        cleanup.callback(os.close, writer)
+        stdin = cleanup.enter_context(open(os.devnull, "rb", buffering=0))
+        stderr = cleanup.enter_context(os.fdopen(os.dup(writer), "wb", buffering=0) if combined else open(os.devnull, "wb", buffering=0))
+        std_handles = tuple(msvcrt.get_osfhandle(fd) for fd in (stdin.fileno(), writer, stderr.fileno()))
+        for value in std_handles:
+            os.set_handle_inheritable(value, True)
+        result = run_probe(executable, arguments, sid, profile_dir, timeout_ms, std_handles=std_handles, **limits)
+        if result not in (0, 1):
+            return result, None
+        # Wait for the process before reading. Excess output either exceeds the
+        # exact record size or fills the finite kernel pipe and hits the deadline.
+        available = dword()
+        checked(peek_pipe(msvcrt.get_osfhandle(reader), None, 0, None, c.byref(available), None), "PeekNamedPipe")
+        if not 0 < available.value <= maximum:
+            return result, None
+        return result, os.read(reader, available.value)
+
+
+def run_digest(executable, arguments, sid, profile_dir, timeout_ms):
+    status, line = run_captured(executable, arguments, sid, profile_dir, timeout_ms, maximum=73)
+    return status, line if status == 0 and line and len(line) in (72, 73) else None

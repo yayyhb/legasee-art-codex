@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from threading import Event
 
 from validation_runtime import ROOT, SYSTEM, acl, compile_worker
@@ -65,22 +66,27 @@ $dir.SetAccessControl($acl)"""
 
 def invoke(node, action, **fields):
     r = subprocess.run([node, BROKER], input=json.dumps(dict(action=action, **fields)), text=True,
-                       capture_output=True, timeout=40)
+                       capture_output=True, timeout=145 if action=="scan" else 40)
     if r.returncode:
         raise RuntimeError("Validation broker operation failed")
     return r.stdout
 
 
-def prepare(work, key_file, config):
+def prepare(work, key_file, config, *, screening=False):
     if not key_file.is_file():
         raise MissingWrappingKey("Missing versioned wrapping key")
     for port in (config["dbPort"], config["storePort"]):
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("Invalid local service port")
-    compile_worker(work, "services/validator/wave_windows.go", "validate.exe")
+    extra = {}
+    if screening:
+        from local_malware_scan import prepare_scanner
+        extra = dict(scanLauncher=str(ROOT/"tools/local_malware_scan.py"), signatures=prepare_scanner(work))
+    else:
+        compile_worker(work, "services/validator/wave_windows.go", "validate.exe")
     return dict(dbPort=config["dbPort"], dbPassword=config["dbPassword"], storePort=config["storePort"],
                 reader=config["reader"], publicKey=config["publicKey"], keyFile=str(key_file),
-                python=sys.executable, launcher=str(ROOT/"tools/validation_runtime.py"), work=str(work))
+                python=sys.executable, launcher=str(ROOT/"tools/validation_runtime.py"), work=str(work), **extra)
 
 
 def verify_key_permissions(key_dir, sid):
@@ -101,15 +107,17 @@ Confirm-Descriptor $key.GetAccessControl() $env:LEGASEE_OWNER $env:LEGASEE_OWNER
         raise ValueError("Unexpected wrapping key owner or permissions")
 
 
-def consume(node, options, stop, *, fail_fast, rendezvous=None):
+def consume(node, options, stop, *, fail_fast, rendezvous=None, action="run"):
     while not stop.is_set() and (rendezvous is None or rendezvous.exists()):
         try:
-            result = invoke(node, "run", **options)
+            result = invoke(node, action, **options)
         except RuntimeError:
             if fail_fast:
                 raise
             print("Medienprüfung vorübergehend fehlgeschlagen / Validation temporarily unavailable", flush=True)
             result = "error"
+        if result == "unavailable":
+            print("Malwareprüfung ausstehend / Malware scan pending", flush=True)
         if result != "completed":
             stop.wait(2 if result == "error" else 0.4)
 
@@ -124,11 +132,49 @@ def fixture_consumer(work, node, keys, config):
     if pub != keys["publicKey"]:
         raise RuntimeError("Fixture key mismatch")
     options = prepare(stage, key_file, config)
+    scan_options = None
+    def validate_one(*, legacy_receipt=False, screen=False, during_scan=None):
+        nonlocal scan_options
+        if during_scan is not None:
+            # A test-only delayed detection exercises a real authorization race.
+            with tempfile.TemporaryDirectory(dir=stage) as tmp:
+                barrier = Path(tmp)
+                launcher = barrier/"delayed_detection.py"
+                launcher.write_text(
+                    "from pathlib import Path\nimport sys,time\n"
+                    "base=Path(__file__).parent\nsys.stdin.buffer.read(1048577)\n"
+                    "(base/'started').touch()\ndeadline=time.monotonic()+25\n"
+                    "while not (base/'resume').exists() and time.monotonic()<deadline: time.sleep(0.05)\n"
+                    "sys.exit(44 if (base/'resume').exists() else 41)\n", encoding="ascii")
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    future = pool.submit(invoke,node,"scan",**options,scanLauncher=str(launcher),
+                                         signatures={"daily":1,"databaseSha256":"a"*64})
+                    try:
+                        deadline = time.monotonic()+20
+                        while not (barrier/"started").exists():
+                            if future.done() or time.monotonic()>=deadline:
+                                raise AssertionError("Delayed detection fixture did not start")
+                            time.sleep(0.05)
+                        during_scan()
+                    finally:
+                        (barrier/"resume").touch()
+                    return future.result()
+        if screen:
+            if scan_options is None:
+                scan_options = prepare(stage, key_file, config, screening=True)
+            return invoke(node, "scan", **scan_options)
+        if legacy_receipt:
+            # Fault injection confined to this synthetic supervisor. Simulate
+            # the old launcher's success code for a structure-only check.
+            legacy = stage/"receipt_fixture.py"
+            legacy.write_text("import sys\nsys.stdin.buffer.read(1048577)\nsys.exit(0)\n", encoding="ascii")
+            return invoke(node, "run", **{**options, "launcher":str(legacy)})
+        return invoke(node, "run", **options)
     stop = Event()
     with ThreadPoolExecutor(max_workers=1) as pool:
         task = pool.submit(consume, node, options, stop, fail_fast=True)
         try:
-            yield lambda: invoke(node, "run", **options)
+            yield validate_one
         finally:
             stop.set()
             task.result()
@@ -160,7 +206,7 @@ def read_service_config(config_path, operator_sid, sid):
     return read_operator_config(config_path, operator_sid, sid)
 
 
-def run_service(node, config, key_dir, rendezvous, *, once=False):
+def run_service(node, config, key_dir, rendezvous, *, once=False, screening=False):
     sid = current_sid()
     identity = json.loads((key_dir/"identity.json").read_bytes())
     if identity != dict(brokerSid=sid, publicKey=config["publicKey"]) or config["brokerSid"] != sid:
@@ -169,10 +215,14 @@ def run_service(node, config, key_dir, rendezvous, *, once=False):
     with tempfile.TemporaryDirectory(prefix="legasee-validator-") as tmp:
         work = Path(tmp).resolve()
         private_directory(work, sid)
-        options = prepare(work, key_dir/KEY_NAME, config)
+        options = prepare(work, key_dir/KEY_NAME, config, screening=screening)
+        if screening:
+            from local_malware_scan import check_host
+            check_host(work)
+        action = "scan" if screening else "run"
         if once:
-            return invoke(node, "run", **options)
-        consume(node, options, Event(), fail_fast=False, rendezvous=rendezvous)
+            return invoke(node, action, **options)
+        consume(node, options, Event(), fail_fast=False, rendezvous=rendezvous, action=action)
 
 
 def service():
@@ -180,9 +230,10 @@ def service():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("init")
-    serve = commands.add_parser("serve")
-    serve.add_argument("config", type=Path)
-    serve.add_argument("--operator-sid", required=True)
+    for action in ("serve","screen"):
+        command = commands.add_parser(action)
+        command.add_argument("config", type=Path)
+        command.add_argument("--operator-sid", required=True)
     args = parser.parse_args()
     sid, node = current_sid(), binary("node-24.23.0")
     if args.action == "init":
@@ -194,7 +245,7 @@ def service():
         print(descriptor)
         return
     config = read_service_config(args.config, args.operator_sid, sid)
-    run_service(node, config, KEY_DIR, args.config)
+    run_service(node, config, KEY_DIR, args.config, screening=args.action=="screen")
 
 
 if __name__ == "__main__":

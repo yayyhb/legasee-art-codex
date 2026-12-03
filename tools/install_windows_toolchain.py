@@ -1,5 +1,6 @@
 """Install the pinned M1 tools for the current Windows user. No services are started."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -55,5 +56,9 @@ if __name__ == "__main__":
     root = (Path(os.environ["LOCALAPPDATA"]) / "legasee-art" / "toolchains").resolve()
     root.mkdir(parents=True, exist_ok=True)
     pins = json.loads(Path(__file__).with_name("windows-toolchain.json").read_text())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scanner-only", action="store_true", help="Install only the optional local malware scanner")
+    args = parser.parse_args()
     for name, pin in pins.items():
-        install(root, name, pin)
+        if bool(pin.get("optional")) == args.scanner_only:
+            install(root, name, pin)

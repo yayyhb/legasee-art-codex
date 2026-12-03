@@ -1,8 +1,10 @@
 # Proposed API contract
 
+Malware screening is internal to the broker. The public upload DTO still reports the quarantine phase and optional format verdict. A client cannot submit a scan receipt or obtain file bytes from a scan result. This increment requires no mobile or offline schema migration. [Screening scope](../review/m1-malware-screening.txt)
+
 The [local OpenAPI 3.1 contract](../../packages/contracts/private-archive.yaml) describes six account/archive operations and five quarantine upload operations with DE/EN problem responses. The larger surface below remains the target. DATABASE owns entity/state names; SECURITY_PRIVACY owns effective rights.
 
-Completing an upload also queues its validation inside the quarantine transaction. The response still reports `quarantined`. The job ID, attempt and lease are private database data. The upload DTO adds optional, nullable `validation`. A matching canonical WAV yields `pcm_match`; other file structures yield `unsupported`. A pending or invalidated result yields null. Existing state values and export formats are unchanged. Strict mobile decoders must accept the extra field before release.
+Completing an upload also queues its validation inside the quarantine transaction. The response still reports `quarantined`. The job ID, attempt and lease are private database data. The decoder recipe is private worker evidence. The upload DTO adds optional, nullable `validation`. A matching canonical WAV yields `pcm_match`; other file structures yield `unsupported`. A pending or invalidated result yields null. Existing state values and export formats are unchanged. Strict mobile decoders must accept the extra field before release.
 
 ## Transport and identity
 

@@ -1,4 +1,11 @@
 {
+  "clamav-1.4.7": {
+    "optional": true,
+    "url": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.4.7/clamav-1.4.7.win.x64.zip",
+    "sha256": "f2c027084974674dbd8db5ae57fa3f14bde0a54450cafa10b7cc05ad20131ecf",
+    "binary": "clamav-1.4.7.win.x64/clamscan.exe",
+    "runtimeSha256": "de5052ac4aa8646ae4a489c104ae56fe94fcc9c9437225b65ac5c45ac0567153"
+  },
   "node-24.23.0": {
     "url": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip",
     "sha256": "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772",
@@ -20,6 +27,7 @@
     "binary": "weed.exe"
   },
   "ffmpeg-9.0.2": {
+    "binarySha256": "3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec",
     "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip",
     "sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
     "binary": "ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe"

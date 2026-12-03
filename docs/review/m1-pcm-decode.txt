@@ -1,0 +1,79 @@
+WF-02 | Full PCM decode comparison | 2026-12-03
+
+Entry gate G0. Local synthetic data only. G1 remains open.
+Implementation and automated check operator: Codex.
+Scope: REQ-03, REQ-22 and REQ-23. Partial T-03, T-22 and T-23.
+
+Recipe 1
+
+For a canonical mono 8 kHz, signed 16-bit little-endian WAV, the structural
+validator must succeed before the broker renews its lease for decoding.
+A fresh Windows LPAC runs the pinned FFmpeg 9.0.2 executable. The launcher
+copies the executable from the service profile's installed toolchain and
+verifies its SHA-256 before launch. The installation marker matched the
+pinned archive digest. Executable observed on this host:
+  3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec
+
+The decoder reads one local input using the WAV demuxer and PCM decoder.
+It decodes and re-encodes the single audio stream as PCM and writes the
+hash muxer's SHA-256 line to stdout. The launcher independently hashes
+all bytes following the canonical 44-byte header. Complete agreement and
+a successful process exit produce the decode receipt. The source object
+retains its separate whole-file SHA-256. No derivative is persisted.
+
+The decoder has one process, 96 MiB of job commit, two seconds of user
+CPU time and a five-second process wall deadline. Its inherited handles
+are limited to NUL input, the anonymous pipe writer and NUL diagnostics.
+The parent waits for exit, checks the pipe byte count, then reads at most
+73 bytes. A full pipe reaches the job deadline. An unexpected executable,
+record length, digest or exit code prevents the receipt. Worker output
+and content hashes are excluded from service logs.
+
+PostgreSQL migration 005 adds a private nullable recipe version. Only a
+completed PCM match may carry version 1. The broker-only finalizer checks
+the current authorization, resource versions, attempt and lease through
+the existing finalization function. The outbox event, structural verdict
+and recipe version commit in one transaction. Historical matches retain
+their structural verdict and a null decoder recipe. The upload DTO and
+DE/EN browser status continue to indicate quarantine.
+
+Windows host and integration checks
+
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/test_media_sandbox.py
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/run_private_archive.py test
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/run_private_archive.py custody-fixture
+
+- The real decoder matched the independent sample digest for generated
+  46-byte and 1-MiB WAV files. The staged source bytes were unchanged.
+  An injected wrong digest and a substituted executable were rejected.
+- A deliberately inheritable, unrelated pipe writer was absent from the
+  suspended child. A 256-byte record was rejected. A writer that filled
+  the pipe was terminated at its deadline. Existing token, file, network,
+  process, memory and CPU/wall confinement checks passed.
+- German browser WAV match recorded recipe 1. English unsupported upload
+  recorded no recipe. A structure-only launcher returning success could
+  not attest to decoding. A failed recipe write rolled back the verdict
+  and event. Attempt three committed one event and one recipe. Replaying
+  a historical completion did not add evidence. A resource version change
+  blocked finalization, and the API role lacked execute on the finalizer.
+- In the single-profile restart test, two separate service processes
+  produced two decode markers for two browser WAV uploads. The upload
+  tested with a missing key and then revoked membership had no verdict.
+
+Release boundary
+
+All sources remain in quarantine. Malware screening, proof of key custody
+under two Windows identities and authorized private original promotion
+remain open. The decoder recipe covers only the canonical WAV subset.
+
+Review locations
+  tools/validation_runtime.py
+  tools/windows_media_sandbox.py
+  services/api/local/validation-broker.mjs
+  services/api/migrations/005_pcm_decode.sql
+  tools/test_media_sandbox.py
+  tools/test_validation_queue.py
+
+Platform references
+  https://ffmpeg.org/ffmpeg-formats.html#hash
+  https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute

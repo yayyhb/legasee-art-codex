@@ -39,7 +39,7 @@ class Browser:
         return json.loads(text)
 
 
-def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer):
+def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer,*,require_scan=False):
     a,b=Browser(origin),Browser(origin)
     script=Path(__file__).resolve().parents[1]/"services/api/local/browser-test.mjs"
     with consumer as validate_one:
@@ -48,6 +48,9 @@ def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer
     if result.returncode:
         raise RuntimeError("Browser acceptance failed")
     assert sql("SELECT count(*) FROM legasee.outbox_event WHERE event_type='media.validation_completed';")=="2"
+    assert sql("SELECT verdict,coalesce(pcm_decode_recipe,0) FROM legasee.validation_job ORDER BY verdict;").splitlines()==[
+        "pcm_match|1", "unsupported|0"]
+    assert sql("SELECT count(*) FROM legasee.malware_screening WHERE state='queued';")=="2"
     print("PASS browser WAV match and unsupported upload through DPAPI, private storage and isolated validator",flush=True)
     for browser,session in zip((a,b),json.loads(result.stdout),strict=True):
         browser.cookie=session["cookie"]
@@ -93,7 +96,8 @@ def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer
     assert a.api(path)["items"]==[archive] and b.api(path)["items"]==[own]
     print("PASS cross-workspace masking and same-workspace owner without object access",flush=True)
     from test_quarantine import verify_upload
-    verify_upload(a,b,w,wb,aid,archive["id"],own["id"],sql,check_stored,expire_uploads,validate_one)
+    scan_verified=verify_upload(a,b,w,wb,aid,archive["id"],own["id"],sql,check_stored,expire_uploads,validate_one,
+                                require_scan=require_scan)
 
     before=sql("SELECT count(*) FROM legasee.resource;")
     for data in ({"title":"Bad","controllerAccountId":bid},{"title":"Bad","person":{"displayName":"F","lifeStatus":"verified_deceased"}},
@@ -133,3 +137,5 @@ def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer
     assert status==200 and 'name="csrf"' not in html
     assert a.send(origin+"/client/api/v1/me")[0]==401
     print("PASS RLS, ancestor block, reauthorized replay, membership/account revocation, CSRF and logout",flush=True)
+    if require_scan and not scan_verified:
+        raise RuntimeError("Host acceptance open: the isolated scanner produced no clean receipt for the synthetic WAV")

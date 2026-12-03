@@ -5,6 +5,7 @@ function Get-LegaseeToolPaths {
     param([string]$ToolRoot)
     $pins = Get-Content -Raw (Join-Path $PSScriptRoot 'windows-toolchain.json') | ConvertFrom-Json
     foreach ($pin in $pins.PSObject.Properties) {
+        if ($pin.Value.optional) { continue }
         $binary = Join-Path (Join-Path $ToolRoot $pin.Name) $pin.Value.binary
         if (!(Test-Path -LiteralPath $binary -PathType Leaf)) {
             throw "Missing $($pin.Name). Run this script with -Install."

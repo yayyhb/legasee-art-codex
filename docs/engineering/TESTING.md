@@ -1,8 +1,12 @@
 # Test strategy and acceptance evidence
 
+The local screening checks exercise T-03 and T-23. The standard test checks queue integrity, record parsing and scope changes. The additional `screening-test` requires a real positive-path scanner receipt under Windows isolation. Database fixtures can exercise the result transaction independently. [Screening evidence and host acceptance](../review/m1-malware-screening.txt)
+
 The catalog defines full acceptance. The [WF-01 evidence record](../review/m1-private-archive.txt) identifies the T-01/02/11/19/21/23 cases exercised against the local application. The [WF-02 intake record](../review/m1-quarantine.txt) covers the local T-03 quarantine subset and its access, language and retry checks. The package checker validates packaging separately.
 
 The [validation queue test](../../tools/test_validation_queue.py) uses the broker role against uploads submitted through the API. It covers competing claims, expiry, retry exhaustion, revoked membership and a changed media version. The runner also compares the encrypted quarantine object's decrypted bytes with its original fixture. Its browser test observes both parser outcomes. Broker tests exercise integrity failures, result-event rollback and visibility after revocation. See the [integration record](../review/m1-validation.txt).
+
+The [PCM decode record](../review/m1-pcm-decode.txt) covers the WF-02 full-track hash, bounded decoder output, incompatible launcher and conditional commit. T-03 and T-23 remain partial.
 
 ## Test environments and fixtures
 

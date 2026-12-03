@@ -32,9 +32,11 @@ Replace `demo` with `test` for the automated API and browser checks. Test mode g
 
 Each completed upload queues a private validation job. With a validation service attached, use **Check last upload** or **Letzten Upload prüfen** to read the result. Both outcomes keep the file in quarantine. The default demo queues work. To attach a broker running under a separate Windows account, follow [local service setup](docs/engineering/DEPLOYMENT.md#dedicated-local-validation-service).
 
+New uploads also queue an independent malware check. Run `python -B tools/run_private_archive.py screening-test` on a prepared Windows host to require a real ClamAV result for a generated WAV. On this workstation the restricted process encountered a Windows loader denial. Original promotion remains closed. [Scanner setup and acceptance](docs/engineering/DEPLOYMENT.md#local-malware-screening)
+
 Run `python -B tools/run_private_archive.py custody-fixture` to exercise a service restart, missing wrapping key and membership revocation with disposable browser uploads in one Windows profile. The separate `custody-test` command requires the public descriptor from the broker account and tests cross-account key access. [Two-account acceptance](docs/engineering/DEPLOYMENT.md#two-account-acceptance)
 
-On the prepared Windows x64 workstation, run the separate media sandbox check with the command below. It builds two local executables using the installed Go 1.26.4 standard library. It exercises Windows isolation and then checks generated PCM WAV fixtures. [Host test and scope](docs/review/m1-media-sandbox.txt)
+On the prepared Windows x64 workstation, run the separate media sandbox check with the command below. It builds two local executables using the installed Go 1.26.4 standard library. It exercises Windows isolation, verifies generated WAV headers and uses the pinned FFmpeg build to compare every decoded PCM sample by SHA-256. [Decoder evidence](docs/review/m1-pcm-decode.txt) [Host test and scope](docs/review/m1-media-sandbox.txt)
 
 ```powershell
 & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/test_media_sandbox.py

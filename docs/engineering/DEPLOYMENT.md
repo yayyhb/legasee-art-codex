@@ -4,7 +4,7 @@ The [local runner](../../tools/run_private_archive.py) starts temporary PostgreS
 
 The API receives `LEGASEE_S3_PORT`, bucket-scoped `LEGASEE_S3_WRITER_ID` and `LEGASEE_S3_WRITER_SECRET`, plus `LEGASEE_INTAKE_PUBLIC_KEY`. The disposable supervisor initializes the quarantine bucket. With a public service identity supplied, the supervisor initializes only the bucket and provisions a scoped broker database login and a quarantine reader. Without a service identity the demo discards its disposable private key at startup. In test mode the supervisor also performs independent byte comparison.
 
-Apply migrations 001 through 004 in order. Stopping the demo removes its temporary realm, database, bootstrap configuration and encrypted objects. To roll back the disposable environment, rebuild it with the matching earlier service and migrations. An in-place downgrade that dropped the session table would discard its source associations. Retry an interrupted completion with the same authorized session and manifest. Finalizing rows remain charged and recoverable by replay while their test environment exists. Automated reconciliation after loss of the client and durable backup/restore remain open.
+Apply migrations 001 through 006 in order. Stopping the demo removes its temporary realm, database, bootstrap configuration and encrypted objects. To roll back the disposable environment, rebuild it with the matching earlier service and migrations. An in-place downgrade that dropped the session table would discard its source associations. Retry an interrupted completion with the same authorized session and manifest. Finalizing rows remain charged and recoverable by replay while their test environment exists. Automated reconciliation after loss of the client and durable backup/restore remain open.
 
 The runner applies each migration transactionally in a fresh cluster. Migration 003 creates the NOLOGIN role `legasee_validation_broker`. The acceptance fixture assumes this role for metadata operations. Only events committed after migration 003 enqueue work. Older uploads lack the authorization snapshot and stay quarantined. An attached broker claims due jobs and commits a private verdict. Uploads and older queued jobs need no data rewrite. Expired attempts become claimable after a delay of one, two or four seconds, with a maximum of three attempts. A later poll marks an exhausted job dead-lettered. Operator replay requires a future authorized workflow.
 
@@ -17,6 +17,21 @@ Use two standard local Windows accounts, each with a loaded profile. Run the ope
 3. In the broker account run `python -B tools/validation_service.py serve CONFIG_PATH --operator-sid TRUSTED_OPERATOR_SID`. Confirm the SID belongs to the designated operator. The service verifies the configuration owner, allowed ACL identities and its own public descriptor. It reads its wrapping key only for a current job. A missing key or failed integrity check leaves the source quarantined.
 4. Stop the demo and broker after use. The operator removes the disposable database, objects and configuration. The broker removes its temporary staging on orderly shutdown. When retiring this fixture, the service custodian disposes of its private key directory after confirming that no remaining fixture objects require it. Recovery copies, rotation, abrupt termination cleanup and two-profile restore still need separate acceptance.
 
+### Local malware screening
+
+The optional scanner consumes its own queue. On a prepared Windows x64 machine run these commands under the test profile, or under the designated broker profile for a two-account demo.
+
+```powershell
+python -B tools/install_windows_toolchain.py --scanner-only
+python -B tools/local_malware_scan.py --refresh-signatures
+```
+
+In the two-account demo, start `python -B tools/validation_service.py screen CONFIG_PATH --operator-sid TRUSTED_OPERATOR_SID` alongside the format worker. Both commands use the same verified operator configuration. The updater contacts the official ClamAV mirror for full CVD files. The broker copies the pinned scanner runtime and three databases into its private temporary directory. Refresh signatures and restart the screening process to adopt an update. A daily database older than three days, an incomplete snapshot or a scanner error prevents a successful result.
+
+The scanner runs under a fresh capability-free Windows AppContainer, with one process, 2 GiB of job commit, 60 seconds of user CPU and 90 seconds of wall time. It receives one bounded, read-only synthetic input and the read-only scanner snapshot. The broker allows 120 seconds for the trusted launcher within a 150-second database lease. The worker receives no object-store credentials. Retry exhaustion leaves the encrypted source in quarantine. Use `python -B tools/run_private_archive.py screening-test` for the end-to-end positive host check. Rebuild the disposable cluster with the earlier migrations for rollback. [Screening evidence](../review/m1-malware-screening.txt)
+
+The screening service first scans a generated WAV before claiming its first job. A failed startup check leaves the queue available for a working service. Run `python -B tools/local_malware_scan.py --check-host` to repeat just this check after a host or scanner repair.
+
 ### Two-account acceptance
 
 Use the service's public descriptor from step 1. Both Windows profiles need their own trusted checkout or an installation protected from changes by the other account. The test expects the broker's standard local AppData directory under its registered profile. It uses generated media and fresh loopback services.
@@ -26,9 +41,11 @@ Use the service's public descriptor from step 1. Both Windows profiles need thei
 3. The operator tries to open the registered broker key file and requires Windows access denial. For the decryption test, the broker generates an additional RSA key through the service initializer, opens its protected bytes successfully and sends only the sealed disposable key. The operator checks its own DPAPI positive control and requires the cross-profile unwrap to fail. The intake API only uses the provisioned public identity.
 4. The test submits a WAV in the browser, starts the service for one job, waits for it to exit, then repeats the upload with a fresh service process. A third upload exercises startup with the genuine public descriptor in a temporary directory missing the private key. Membership revocation precedes the final job claim. The operator checks both UI verdicts, the authorization denial, the private database state and the number of completion events. The custodian's original protected key must retain its hash throughout.
 
-With one profile, `python -B tools/run_private_archive.py custody-fixture` runs the restart, missing-key and revocation sequence with a disposable key. Its DPAPI probe must decrypt in that profile. Only `custody-test` exercises two distinct identities. Both modes use the existing upload contract and migrations 001 through 004. Normal teardown removes the fixture services and handoff files.
+With one profile, `python -B tools/run_private_archive.py custody-fixture` runs the restart, missing-key and revocation sequence with a disposable key. Its DPAPI probe must decrypt in that profile. Only `custody-test` exercises two distinct identities. Both modes use the existing upload contract and migrations 001 through 006. Normal teardown removes the fixture services and handoff files.
 
 ## Environment plan
+
+The validation account needs the pinned FFmpeg 9.0.2 Windows installation. For each matching structural upload, the launcher copies its executable into private attempt staging and verifies its binary SHA-256 before granting read/execute access to the new AppContainer. Allow about 101 MiB of temporary disk per concurrent decode for the executable. A missing or mismatched build prevents a positive result. Use the existing retry limits and reinstall the pinned tool to correct a damaged installation. Older structural results keep a null decode recipe. A rollback to a structure-only broker can record only the older level of evidence.
 
 The standalone media test uses the installed Go 1.26.4 Windows x64 compiler under Program Files and the local Python interpreter in README. It compiles from checked-in sources with the module proxy disabled. The run creates disposable per-user AppContainer profiles and ACLs on its temporary files. Setup errors stop the run. Normal teardown removes the test profiles, staging, compiler cache and executables. An abrupt supervisor exit may require cleaning up its abandoned profile and staging directory. This fixture has no database migration or archive credentials.
 

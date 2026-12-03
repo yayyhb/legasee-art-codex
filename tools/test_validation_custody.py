@@ -303,6 +303,8 @@ def verify_custody(mode, work, node, config, origin, issuer, users, sql):
         raise RuntimeError("Revoked upload acquired a verdict")
     if sql("SELECT count(*) FROM legasee.outbox_event WHERE event_type='media.validation_completed';") != "2":
         raise RuntimeError("Unexpected number of verdict events")
+    if sql("SELECT count(*) FROM legasee.validation_job WHERE pcm_decode_recipe=1;") != "2":
+        raise RuntimeError("Missing PCM decode evidence")
     label = "single-profile fixture" if fixture else "two-account acceptance"
     if not fixture:
         publish(root/"finished.json", True)

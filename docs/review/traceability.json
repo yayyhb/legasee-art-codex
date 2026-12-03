@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
   "date": "2026-12-03",
-  "status": "M1 in progress; local WF-01 archive, WF-02 intake and integrated structural validation subsets verified; G1-G5 NOT PASSED",
+  "status": "M1 in progress; local WF-01 archive, WF-02 intake and canonical PCM decode subsets verified; G1-G5 NOT PASSED",
   "requirements": [
     {
       "id": "REQ-01",
@@ -62,13 +62,15 @@
         "docs/product/ROADMAP.md"
       ],
       "implementationStatus": "PARTIAL",
-      "testStatus": "PASSED FOR LOCAL WF-02 INTAKE AND STRUCTURAL VALIDATION SUBSETS",
-      "testedScope": "Authenticated one-part upload, quota, encrypted byte readback, retries and scoped validation. Browser showed a canonical WAV match and an unsupported file via live PostgreSQL, DPAPI, S3 and LPAC. Dedicated-profile acceptance, safety screening, promotion, derivatives and multipart remain open.",
+      "testStatus": "PASSED FOR LOCAL WF-02 INTAKE AND CANONICAL PCM DECODE SUBSETS",
+      "testedScope": "Authenticated one-part upload, quota, encrypted byte readback and retries. Browser tests recorded private decode evidence only for a matching WAV. Isolated FFmpeg decoded the complete canonical PCM track at both size limits. Legacy results, unsupported inputs, failed attempts and scope changes carry no new proof. Screening queue, retry exhaustion and fail-closed behavior verified locally. Successful isolated scanning, dedicated-account acceptance, promotion, derivatives and multipart remain open.",
       "evidence": "docs/review/m1-quarantine.txt",
       "additionalEvidence": [
         "docs/review/m1-media-sandbox.txt",
         "docs/review/m1-validation.txt",
-        "docs/review/m1-key-custody.txt"
+        "docs/review/m1-key-custody.txt",
+        "docs/review/m1-pcm-decode.txt",
+        "docs/review/m1-malware-screening.txt"
       ]
     },
     {
@@ -465,7 +467,9 @@
       "evidence": "docs/review/m1-media-sandbox.txt",
       "additionalEvidence": [
         "docs/review/m1-validation.txt",
-        "docs/review/m1-key-custody.txt"
+        "docs/review/m1-key-custody.txt",
+        "docs/review/m1-pcm-decode.txt",
+        "docs/review/m1-malware-screening.txt"
       ]
     },
     {
@@ -487,13 +491,15 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01 AND WF-02 SUBSETS",
-      "testedScope": "Clean bootstrap, concurrent idempotent writes, outbox/enqueue rollback, exclusive validation leases, retry exhaustion, stale attempts and scope changes, plus process, memory and CPU/wall limits on the isolated Windows fixture. Integrated tests also covered source integrity failure, verdict rollback, retry and delivery after scope changes. Browser uploads were verified across separate service processes with the same protected key. A missing key left the job unclaimed.",
+      "testedScope": "Clean bootstrap, concurrent idempotent writes, outbox/enqueue rollback, exclusive validation leases, retry exhaustion, stale attempts and scope changes, plus process, memory and CPU/wall limits on the isolated Windows fixture. Integrated tests also covered source integrity failure, verdict rollback, retry and delivery after scope changes. Browser uploads were verified across separate service processes with the same protected key. A missing key left the job unclaimed. Separate screening leases and atomic receipt/outbox commits were exercised.",
       "evidence": "docs/review/m1-quarantine.txt",
       "additionalEvidence": [
         "docs/review/m1-private-archive.txt",
         "docs/review/m1-media-sandbox.txt",
         "docs/review/m1-validation.txt",
-        "docs/review/m1-key-custody.txt"
+        "docs/review/m1-key-custody.txt",
+        "docs/review/m1-pcm-decode.txt",
+        "docs/review/m1-malware-screening.txt"
       ]
     },
     {

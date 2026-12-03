@@ -6,7 +6,7 @@ import json
 import secrets
 
 
-def verify_upload(a,b,w,wb,aid,archive_id,other_archive,sql,check_stored,expire_uploads,validate_one):
+def verify_upload(a,b,w,wb,aid,archive_id,other_archive,sql,check_stored,expire_uploads,validate_one,*,require_scan=False):
     root=f"workspaces/{w}"
     admission=f"{root}/archives/{archive_id}/uploads"
     payload=bytes(range(256))*3+b"\x00fixture\r\n"
@@ -73,10 +73,17 @@ def verify_upload(a,b,w,wb,aid,archive_id,other_archive,sql,check_stored,expire_
     assert a.api(route)["state"]=="finalizing"
     assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{entry['mediaId']}' AND event_type='media.quarantined';")=="0"
     sql("ALTER TABLE legasee.validation_job DROP CONSTRAINT fixture_enqueue_failure;")
+    sql("ALTER TABLE legasee.malware_screening ADD CONSTRAINT fixture_screen_enqueue_failure CHECK (false) NOT VALID;")
+    a.api(route+"/complete",complete,status=500)
+    assert a.api(route)["state"]=="finalizing"
+    assert sql(f"SELECT count(*) FROM legasee.validation_job WHERE media_id='{entry['mediaId']}';")=="0"
+    sql("ALTER TABLE legasee.malware_screening DROP CONSTRAINT fixture_screen_enqueue_failure;")
     with ThreadPoolExecutor(max_workers=2) as workers:
         results=list(workers.map(lambda _:a.api(route+"/complete",complete),range(2)))
     assert results[0]==results[1] and results[0]["state"]=="quarantined"
     assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{entry['mediaId']}' AND event_type='media.quarantined';")=="1"
+    assert sql(f"SELECT count(*) FROM legasee.malware_screening JOIN legasee.validation_job USING(event_id) "
+               f"WHERE media_id='{entry['mediaId']}';")=="1"
     assert sql(f"SELECT part_box IS NULL AND sha256='{digest}' FROM legasee.upload_session WHERE id='{uid}';")=="t"
     check_stored(workspace=w,id=uid,bytes=base64.b64encode(payload).decode("ascii"),
                  metadata=sql(f"SELECT encode(metadata_box,'hex') FROM legasee.upload_session WHERE id='{uid}';"),
@@ -120,14 +127,19 @@ def verify_upload(a,b,w,wb,aid,archive_id,other_archive,sql,check_stored,expire_
 
     from test_validation_queue import verify_queue
 
-    def another_upload():
-        session = a.api(admission, request_data, status=201)
+    def another_upload(data=payload):
+        sha = hashlib.sha256(data).hexdigest()
+        session = a.api(admission, {**request_data, "byteSize":len(data), "sha256":sha}, status=201)
         path = root+"/uploads/"+session["id"]
-        write(a, path+"/parts/1", payload)
-        a.api(path+"/complete", complete)
+        write(a, path+"/parts/1", data)
+        a.api(path+"/complete", {**complete, "sha256":sha})
         return session["mediaId"]
 
     finished=verify_queue(sql, w, aid, entry["mediaId"], another_upload, validate_one)
+    from test_validation_queue import verify_decode_commit
+    verify_decode_commit(sql, another_upload, validate_one)
+    from test_malware_screening import verify_screening_queue
+    scan_verified=verify_screening_queue(sql,another_upload,validate_one,require_scan=require_scan)
     finished_id=sql(f"SELECT id FROM legasee.upload_session WHERE media_id='{finished}';")
     finished_path=f"{root}/uploads/{finished_id}"
     assert a.api(finished_path)["validation"]=="unsupported"
@@ -137,3 +149,4 @@ def verify_upload(a,b,w,wb,aid,archive_id,other_archive,sql,check_stored,expire_
     set_state("workspace_member",member,"active")
     assert a.api(finished_path)["validation"] is None
     print("PASS result delivery restricted to the current authorized scope",flush=True)
+    return scan_verified

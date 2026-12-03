@@ -241,12 +241,12 @@ def run(mode, broker_identity=None):
         else:
             from test_private_archive import verify
             verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,
-                   fixture_consumer(work,node,keys,broker_config))
+                   fixture_consumer(work,node,keys,broker_config), require_scan=mode=="screening-test")
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode",choices=["test","demo","custody-test","custody-fixture"])
+    parser.add_argument("mode",choices=["test","demo","custody-test","custody-fixture","screening-test"])
     parser.add_argument("--broker-identity",type=Path,help="Public identity.json from the dedicated validation service profile")
     try:
         args=parser.parse_args()

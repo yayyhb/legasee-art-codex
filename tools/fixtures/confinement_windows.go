@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -129,6 +130,15 @@ func main() {
 	case "cpu":
 		for {
 		}
+	case "digest":
+		_, err := os.Stdout.WriteString("SHA256=" + strings.Repeat("0", 64) + "\n")
+		require(err == nil, 34)
+	case "digest-extra":
+		_, err := os.Stdout.Write(make([]byte, 256))
+		require(err == nil, 35)
+	case "digest-blocked":
+		_, err := os.Stdout.Write(make([]byte, 1<<20))
+		require(err == nil, 36)
 	case "exit":
 	default:
 		os.Exit(99)
