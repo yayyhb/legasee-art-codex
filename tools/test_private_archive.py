@@ -11,7 +11,7 @@ import uuid
 class Browser:
     def __init__(self,origin):
         self.origin=origin
-        self.opener=request.build_opener()
+        self.opener=request.build_opener(request.ProxyHandler({}))
         self.csrf=None
         self.cookie=None
 
@@ -39,13 +39,16 @@ class Browser:
         return json.loads(text)
 
 
-def verify(api,origin,issuer,users,sql,node):
+def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer):
     a,b=Browser(origin),Browser(origin)
     script=Path(__file__).resolve().parents[1]/"services/api/local/browser-test.mjs"
-    result=subprocess.run([node,script],input=json.dumps({"origin":origin,"issuer":issuer,"users":users}),
-                          stdout=subprocess.PIPE,text=True,timeout=140)
+    with consumer as validate_one:
+        result=subprocess.run([node,script],input=json.dumps({"origin":origin,"issuer":issuer,"users":users}),
+                              stdout=subprocess.PIPE,text=True,timeout=140)
     if result.returncode:
         raise RuntimeError("Browser acceptance failed")
+    assert sql("SELECT count(*) FROM legasee.outbox_event WHERE event_type='media.validation_completed';")=="2"
+    print("PASS browser WAV match and unsupported upload through DPAPI, private storage and isolated validator",flush=True)
     for browser,session in zip((a,b),json.loads(result.stdout),strict=True):
         browser.cookie=session["cookie"]
         browser.csrf=session["csrf"]
@@ -89,6 +92,8 @@ def verify(api,origin,issuer,users,sql,node):
     assert own["person"]["lifeStatus"]=="unknown"
     assert a.api(path)["items"]==[archive] and b.api(path)["items"]==[own]
     print("PASS cross-workspace masking and same-workspace owner without object access",flush=True)
+    from test_quarantine import verify_upload
+    verify_upload(a,b,w,wb,aid,archive["id"],own["id"],sql,check_stored,expire_uploads,validate_one)
 
     before=sql("SELECT count(*) FROM legasee.resource;")
     for data in ({"title":"Bad","controllerAccountId":bid},{"title":"Bad","person":{"displayName":"F","lifeStatus":"verified_deceased"}},

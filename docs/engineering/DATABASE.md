@@ -4,11 +4,17 @@ Status: canonical model, partially implemented on PostgreSQL 18.7. [Migration 00
 
 ## Conventions and boundaries
 
+[Migration 002](../../services/api/migrations/002_quarantine.sql) adds restricted media resources and upload sessions. Tenant-scoped foreign keys bind each session to its media resource and archive. Forced RLS checks the uploader and both resources. Writes lock the current account, membership, workspace, archive and existing asset against concurrent revocation. A private trigger serializes quota reservations across controllers in the workspace.
+
+Session phases are `reserved → received → finalizing → quarantined`. Cancellation and expiry clear the staged encrypted part. The quota counts live reservations plus finalizing and quarantined bytes. A finalizing row retains the sealed bytes and deterministic object identity until a successful database commit removes staging and emits the quarantine event. File name and declared MIME are sealed separately. The stored SHA-256 refers to the source bytes. [Migration 004](../../services/api/migrations/004_validation_result.sql) adds a nullable structural verdict to the leased job. Its completed state requires a verdict. The broker commits the terminal result and one outbox event in one transaction. Older queued jobs keep their original snapshot. Uploads without jobs remain quarantined. Accepted original blob records remain open.
+
 Use UUID primary keys, `timestamptz` in UTC, UTF-8 text, bigint byte counts, SHA-256 lowercase hex (`char(64)`), optimistic `version bigint >= 1`. An unmarked field is required; `?` means nullable. Every table has `created_at`; mutable tables also have `updated_at` and `version` unless explicitly immutable. Audit/history rows are append-only until their approved retention or erasure policy requires deletion/redaction.
 
 All tenant tables have `workspace_id -> Workspace.id`. Every tenant-to-tenant FK is composite `(workspace_id, referenced_id)` against a UNIQUE pair on its target, even where the table descriptions abbreviate it. This prevents cross-workspace links. Global accounts may join multiple workspaces; membership is checked separately. No global deduplication signal is exposed. Sensitive text, evidence and token material need application encryption or encrypted object storage according to classification.
 
 `Resource` is the authorization registry for every user-visible private object. Each subtype has `resource_id PK/FK -> Resource.id`, a matching workspace and matching `kind`, enforced by constraint/trigger. A registered resource has exactly one subtype. Global operational tables are never directly user-queryable.
+
+Migration 003 inserts a private `validation_job` with the quarantine outbox event. Its event and media IDs are unique. The scope snapshot records the archive and media versions and the policy generations of the account, workspace, membership, archive and media. Each relevant policy update rotates its generation, including a suspension followed by reinstatement. Only the broker role can call the claim and heartbeat functions. Database time determines lease expiry and retry eligibility. A scope mismatch cancels the job. The upload stays quarantined.
 
 ## Accounts and membership
 

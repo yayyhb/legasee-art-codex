@@ -3,19 +3,25 @@ const ws = document.querySelector('#new-workspace');
 const archive = document.querySelector('#new-archive');
 const select = archive.elements.workspace;
 const list = document.querySelector('#archives');
+const upload = document.querySelector('#upload');
 const status = document.querySelector('#status');
+const checkUpload = document.querySelector('#check-upload');
+let lastUpload;
 const pendingKeys = new Map();
-async function api(path, body) {
+async function api(path, body, method=body?'POST':'GET', requestKey) {
   const headers = {'Accept-Language': lang};
-  const contents=body && JSON.stringify(body);
-  if (body) {
+  const contents=method==='POST'?JSON.stringify(body):undefined;
+  if (method==='POST') {
     const pending=pendingKeys.get(path);
-    const key=pending?.contents===contents ? pending.key : crypto.randomUUID();
+    const key=requestKey ?? (pending?.contents===contents ? pending.key : crypto.randomUUID());
     pendingKeys.set(path,{contents,key});
     Object.assign(headers, {'Content-Type':'application/json','Idempotency-Key':key,
       'X-CSRF-Token':document.querySelector('[name=csrf]').value});
   }
-  const r = await fetch('/client/api/v1/' + path,{method:body?'POST':'GET',headers,body:body && JSON.stringify(body)});
+  if (method==='PUT') Object.assign(headers,{'Content-Type':'application/octet-stream','X-CSRF-Token':document.querySelector('[name=csrf]').value});
+  let r;
+  try {r=await fetch('/client/api/v1/' + path,{method,headers,body:method==='PUT'?body:contents});}
+  catch {throw new Error(lang==='de'?'Verbindung unterbrochen. Bitte erneut versuchen.':'Connection interrupted. Please try again.');}
   if (!r.ok) {
     const issue = await r.json().catch(()=>({}));
     throw new Error(issue.title || (lang==='de'?'Anfrage fehlgeschlagen':'Request failed'));
@@ -27,6 +33,7 @@ async function api(path, body) {
 async function refreshArchives() {
   const w = select.value;
   list.replaceChildren();
+  upload.elements.destination.replaceChildren();
   if (!w) return;
   let cursor = null;
   do {
@@ -35,6 +42,7 @@ async function refreshArchives() {
     for (const a of page.items) {
       const li=document.createElement('li');
       li.textContent=a.title+(a.person?' · '+a.person.displayName:''); list.append(li);
+      upload.elements.destination.add(new Option(a.title,a.id));
     }
     cursor=page.nextCursor;
   } while (cursor);
@@ -48,7 +56,7 @@ async function refresh(preferred) {
 function handle(form, operation) {
   form.addEventListener('submit',async e=>{
     e.preventDefault(); const btn=form.querySelector('button'); btn.disabled=true;
-    try { await operation(); status.textContent=lang==='de'?'Gespeichert.':'Saved.'; }
+    try { const message=await operation(); status.textContent=message || (lang==='de'?'Gespeichert.':'Saved.'); }
     catch(err){status.textContent=err.message;} finally {btn.disabled=false;}
   });
 }
@@ -58,7 +66,59 @@ handle(archive,async()=>{
     person:{displayName:archive.elements.person.value,lifeStatus:'living'}});
   archive.elements.title.value='';archive.elements.person.value='';await refreshArchives();
 });
-select.addEventListener('change',()=>refreshArchives().catch(e=>{status.textContent=e.message;}));
+select.addEventListener('change',()=>{
+  lastUpload=undefined;
+  checkUpload.disabled=true;
+  status.textContent='';
+  refreshArchives().catch(e=>{status.textContent=e.message;});
+});
+function validationMessage(result) {
+  const messages={
+    pcm_match:['WAV-Struktur bestätigt. Die Datei bleibt in Quarantäne.','WAV structure confirmed. The file remains in quarantine.'],
+    unsupported:['Dateiformat nicht unterstützt. Die Datei bleibt in Quarantäne.','Unsupported file format. The file remains in quarantine.'],
+    pending:['In Quarantäne gespeichert. Noch kein Prüfergebnis.','Stored in quarantine. No validation result yet.']
+  };
+  return messages[result.validation || 'pending'][lang==='de'?0:1];
+}
+checkUpload.addEventListener('click',async()=>{
+  const path=lastUpload;
+  if(!path) return;
+  try {
+    const result=await api(path);
+    if(path===lastUpload) status.textContent=validationMessage(result);
+  } catch(err){if(path===lastUpload) status.textContent=err.message;}
+});
+async function digestHex(bytes) {
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+handle(upload,async()=>{
+  const file=upload.elements.file.files[0], w=select.value, a=upload.elements.destination.value;
+  if (!file || file.size<1 || file.size>1048576) throw new Error(lang==='de'?'Bitte eine Datei von 1 Byte bis 1 MiB wählen.':'Choose a file between 1 byte and 1 MiB.');
+  const sha256=await digestHex(await file.arrayBuffer());
+  const root='workspaces/'+w, request={filename:file.name,byteSize:file.size,mime:file.type||'application/octet-stream',sha256};
+  // Only opaque retry tokens survive a tab reload. Reselecting the same file resumes intake.
+  const salt=sessionStorage.getItem('upload-salt') || crypto.randomUUID();
+  sessionStorage.setItem('upload-salt',salt);
+  const marker='upload-'+await digestHex(new TextEncoder().encode(JSON.stringify([salt,w,a,request])));
+  const admission=root+'/archives/'+a+'/uploads';
+  let key=sessionStorage.getItem(marker) || crypto.randomUUID();
+  sessionStorage.setItem(marker,key);
+  let session=await api(admission,request,'POST',key);
+  if(['expired','cancelled'].includes(session.state)) {
+    key=crypto.randomUUID();
+    sessionStorage.setItem(marker,key);
+    session=await api(admission,request,'POST',key);
+  }
+  const path=root+'/uploads/'+session.id;
+  if(session.state==='reserved') await api(path+'/parts/1',file,'PUT');
+  const result=await api(path+'/complete',{partManifest:[1],sha256});
+  sessionStorage.removeItem(marker);
+  upload.elements.file.value='';
+  lastUpload=path;
+  checkUpload.disabled=false;
+  return validationMessage(result);
+});
 // Translate labels in place so unsaved synthetic input stays only in this page.
 document.querySelector('nav').addEventListener('click',async e=>{
   const link=e.target.closest('a[lang]');
@@ -68,7 +128,7 @@ document.querySelector('nav').addEventListener('click',async e=>{
     const response=await fetch(link.href);
     const translated=new DOMParser().parseFromString(await response.text(),'text/html');
     if(!translated.querySelector('#new-workspace')) {location.assign(link.href);return;}
-    for (const selector of ['h1','main > p:first-of-type','h2','form button','label']) {
+    for (const selector of ['h1','main > p:first-of-type','h2','button','label']) {
       const current=document.querySelectorAll(selector), next=translated.querySelectorAll(selector);
       current.forEach((element,i)=>{element.firstChild.nodeValue=next[i].firstChild.nodeValue;});
     }

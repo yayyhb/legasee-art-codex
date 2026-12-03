@@ -1,0 +1,64 @@
+WF-02 | Validation service restart and key custody | 2026-12-03
+
+Entry gate G0. Local synthetic data only. G1 remains open.
+Implementation and automated check operator: Codex.
+Scope: REQ-03, REQ-22 and REQ-23. Partial T-03, T-22 and T-23.
+
+Single-profile execution on Windows x64
+
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/run_private_archive.py custody-fixture
+
+Three generated WAV files entered through the authenticated browser. The
+first reached a matching structural verdict. Its service process exited.
+A second upload reached the same verdict through a newly started process.
+Both returned the quarantined state. The public identity was identical
+and the SHA-256 of the protected private key file matched after each phase.
+
+For the third upload, the service started with the public descriptor and
+an empty private-key location. Startup refused the missing key. The upload
+remained queued at attempt zero with a null verdict, and no replacement key
+appeared. After the uploader's membership was suspended, the next service
+process cancelled the job at attempt zero. The uploader received HTTP 404.
+Across the three uploads the database contained two verdict events.
+
+The existing archive regression also passed with the updated directory
+permissions and browser resume path, including German and English verdicts,
+scope denial, rollback/retry and logout.
+
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/run_private_archive.py test
+
+Directory and configuration checks
+
+The host's new temporary directories included explicit access rules.
+Removing inherited rules left additional principals on a synthetic test
+file. New private directories now receive a protected DACL limited to
+their owner and SYSTEM. The service checks the existing key directory and
+file owner and grants on startup. It checks the operator configuration
+on the same open file handle used to read its contents. The one-profile
+run rejected the dedicated entry point with identical SIDs, a broadly
+readable test configuration and a broadly readable dummy key. A separately
+generated, unassigned RSA key from the service initializer could be
+unwrapped under its creating profile.
+
+Two-account execution pending
+
+  python -B tools/run_private_archive.py custody-test --broker-identity PUBLIC_IDENTITY
+
+The second terminal runs the printed broker command under its own standard
+Windows account. The same browser sequence then requires a read denial on
+the broker's registered key file and a DPAPI denial for the unused test key
+under the API/operator profile. The provisioned archive key stays under
+broker custody. Each side writes only in its own profile.
+
+The host check found no enabled Legasee service account and the operator
+confirmed that a separate test account was unavailable. The real two-account
+startup, key-file denial and cross-account unwrap denial remain unverified.
+Rotation, offline recovery and authorized promotion require later evidence.
+This increment uses the existing HTTP contract, database and export formats.
+
+Review locations
+  tools/test_validation_custody.py
+  tools/validation_service.py
+  tools/run_private_archive.py
+  services/api/local/browser-test.mjs
+  docs/engineering/DEPLOYMENT.md

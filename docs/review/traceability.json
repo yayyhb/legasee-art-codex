@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
-  "date": "2026-12-02",
-  "status": "M1 in progress; local WF-01 subset verified; G1-G5 NOT PASSED",
+  "date": "2026-12-03",
+  "status": "M1 in progress; local WF-01 archive, WF-02 intake and integrated structural validation subsets verified; G1-G5 NOT PASSED",
   "requirements": [
     {
       "id": "REQ-01",
@@ -61,8 +61,15 @@
         "docs/engineering/TESTING.md",
         "docs/product/ROADMAP.md"
       ],
-      "implementationStatus": "NOT IMPLEMENTED",
-      "testStatus": "NOT RUN"
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-02 INTAKE AND STRUCTURAL VALIDATION SUBSETS",
+      "testedScope": "Authenticated one-part upload, quota, encrypted byte readback, retries and scoped validation. Browser showed a canonical WAV match and an unsupported file via live PostgreSQL, DPAPI, S3 and LPAC. Dedicated-profile acceptance, safety screening, promotion, derivatives and multipart remain open.",
+      "evidence": "docs/review/m1-quarantine.txt",
+      "additionalEvidence": [
+        "docs/review/m1-media-sandbox.txt",
+        "docs/review/m1-validation.txt",
+        "docs/review/m1-key-custody.txt"
+      ]
     },
     {
       "id": "REQ-04",
@@ -431,7 +438,10 @@
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
       "testedScope": "Keyboard sign-in, labelled archive forms and visible/readable status in the reference client",
-      "evidence": "docs/review/m1-private-archive.txt"
+      "evidence": "docs/review/m1-private-archive.txt",
+      "additionalEvidence": [
+        "docs/review/m1-validation.txt"
+      ]
     },
     {
       "id": "REQ-22",
@@ -449,8 +459,14 @@
         "docs/engineering/TESTING.md",
         "docs/product/ROADMAP.md"
       ],
-      "implementationStatus": "NOT IMPLEMENTED",
-      "testStatus": "NOT RUN"
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WINDOWS WORKER AND ONE-PROFILE CUSTODY SUBSETS",
+      "testedScope": "LPAC scope, profile write denials, broker-only and peer-file read denials. One-profile custody checks reject broad configuration and key permissions. Two-account key-file and DPAPI denials still require the dedicated host test.",
+      "evidence": "docs/review/m1-media-sandbox.txt",
+      "additionalEvidence": [
+        "docs/review/m1-validation.txt",
+        "docs/review/m1-key-custody.txt"
+      ]
     },
     {
       "id": "REQ-23",
@@ -470,9 +486,15 @@
         "docs/product/ROADMAP.md"
       ],
       "implementationStatus": "PARTIAL",
-      "testStatus": "PASSED FOR LOCAL WF-01 SUBSET",
-      "testedScope": "Clean bootstrap, concurrent idempotent write, transaction outbox and rollback",
-      "evidence": "docs/review/m1-private-archive.txt"
+      "testStatus": "PASSED FOR LOCAL WF-01 AND WF-02 SUBSETS",
+      "testedScope": "Clean bootstrap, concurrent idempotent writes, outbox/enqueue rollback, exclusive validation leases, retry exhaustion, stale attempts and scope changes, plus process, memory and CPU/wall limits on the isolated Windows fixture. Integrated tests also covered source integrity failure, verdict rollback, retry and delivery after scope changes. Browser uploads were verified across separate service processes with the same protected key. A missing key left the job unclaimed.",
+      "evidence": "docs/review/m1-quarantine.txt",
+      "additionalEvidence": [
+        "docs/review/m1-private-archive.txt",
+        "docs/review/m1-media-sandbox.txt",
+        "docs/review/m1-validation.txt",
+        "docs/review/m1-key-custody.txt"
+      ]
     },
     {
       "id": "REQ-24",

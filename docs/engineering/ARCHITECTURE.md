@@ -1,8 +1,14 @@
 # Proposed system architecture
 
-For local synthetic M1 the [M0 decisions](../review/m0-review.txt) select Flutter, Next.js, NestJS, PostgreSQL, SeaweedFS S3, Keycloak OIDC and FFmpeg. D-11 selects server-managed, versioned keys protected by Windows DPAPI for the local key service. D-15 selects PostgreSQL job leases and separate Windows Less Privileged AppContainers for validation and media processing. Implementation, isolation tests and production hosting remain outstanding.
+For local synthetic M1 the [M0 decisions](../review/m0-review.txt) select Flutter, Next.js, NestJS, PostgreSQL, SeaweedFS S3, Keycloak OIDC and FFmpeg. D-11 selects server-managed, versioned keys protected by Windows DPAPI for the local key service. D-15 selects PostgreSQL job leases and separate Windows Less Privileged AppContainers for validation and media processing. Dedicated-profile host acceptance, FFmpeg isolation and production operation remain outstanding.
+
+For WF-02 the quarantine transaction now enqueues a validation job in PostgreSQL. Broker claims and heartbeats use a 30-second lease and compare current authority with the enqueue snapshot under row locks. The broker login receives only the leased source coordinates and integrity metadata. It fetches the bounded encrypted object, unwraps the versioned DPAPI key under the current profile, authenticates the envelope and verifies the recorded SHA-256. It holds authority locks through parser execution, releases them and rechecks the full scope in the verdict transaction.
 
 ## Proposed stack and responsibilities
+
+The Windows key service checks the owner and access rules on its wrapping key and containing directory during startup. The broker reads a bounded operator configuration through the file handle whose access rules it verified. New private fixture directories grant access to their owner and SYSTEM. [Custody test and evidence](../review/m1-key-custody.txt)
+
+The local [D-15 host fixture](../review/m1-media-sandbox.txt) creates a suspended worker in a resource-limited Windows job with no inherited handles. It verifies the package SID, low integrity, empty capability set and loopback exemption list. It applies a mandatory write restriction to the new profile before resuming the process. The PCM validator receives a read-only staged file and returns only a fixed exit verdict. A scoped status read hides a verdict after revocation or version drift.
 
 | Component | Proposal | Responsibility and limits |
 | --- | --- | --- |
@@ -57,7 +63,9 @@ packages/test-fixtures/      # Synthetic multi-tenant fixtures and media
 infra/                       # IaC, environment definitions and runbooks after D-03
 ```
 
-The first local implementation resides in `services/api` and `packages/contracts`. The reference client keeps tokens on its server, and the API checks issuer, audience, session activity and local account status. PostgreSQL enforces forced row-level security under a non-owner runtime role. The API rechecks workspace membership and restricted object ownership on each archive route. The remaining media, collaboration, legacy and public flows belong to later increments. [WF-01 evidence](../review/m1-private-archive.txt)
+The local implementation resides in `services/api` and `packages/contracts`. The reference client keeps tokens on its server. The API checks issuer, audience, session activity and local account status. PostgreSQL enforces forced row-level security under a non-owner runtime role. The API rechecks workspace membership and restricted object ownership. [WF-01 evidence](../review/m1-private-archive.txt)
+
+The intake path hashes the source, seals its bytes and metadata with separate per-envelope AES-256-GCM keys and wraps each key to a fixture RSA-3072 public key using OAEP-SHA256. Authenticated context binds the envelope to its workspace, session and purpose. A committed finalizing row supplies identical sealed bytes on storage retries. SeaweedFS receives ciphertext under opaque identifiers and the API has only the quarantine write identity. The test supervisor holds the independent readback capability. The local host and operator are trusted, including administrative storage interfaces on loopback. The fixture runs no media parsers. [WF-02 evidence](../review/m1-quarantine.txt)
 
 Use the modular monolith first to keep transactional boundaries comprehensible. Independent worker processes have separate identities and bounded data access. Workers cannot assume that the job creator's earlier permission is still valid. Enqueue only IDs/version references; recheck current rights before reading and before making output available.
 

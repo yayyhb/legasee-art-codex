@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { ArgumentsHost, Catch, Controller, Get, HttpException, Module, Post, Req, Res } from '@nestjs/common';
+import { ArgumentsHost, Catch, Controller, Delete, Get, HttpCode, HttpException, Module, Post, Put, Req, Res } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { Request, Response, NextFunction } from 'express';
 import { config, obj, Problem } from './protocol.js';
 import { identity } from './identity.js';
 import { archive, createArchive, listArchives, me, newWorkspace, transaction, workspace } from './store.js';
+import { beginComplete, cancel, MAX_BYTES, persist, receive, reserve, uploadStatus } from './quarantine.js';
 
 function locale(request:Request) {
   return request.acceptsLanguages('de','en') || 'en';
@@ -59,6 +60,48 @@ class PrivateApi {
   async list(@Req() req:Request) {
     const w=String(req.params.w);
     return transaction(await identity(req.headers.authorization),w,(db,actor)=>listArchives(db,actor,w,req.query));
+  }
+  @Post('workspaces/:w/archives/:id/uploads')
+  async reserve(@Req() req:Request) {
+    const w=String(req.params.w);
+    return transaction(await identity(req.headers.authorization),w,(db,actor)=>
+      reserve(db,actor,w,String(req.params.id),req.get('Idempotency-Key'),req.body));
+  }
+  @Get('workspaces/:w/uploads/:id')
+  async status(@Req() req:Request) {
+    const w=String(req.params.w);
+    return transaction(await identity(req.headers.authorization),w,db=>uploadStatus(db,w,String(req.params.id)));
+  }
+  @Put('workspaces/:w/uploads/:id/parts/1')
+  async part(@Req() req:Request) {
+    const w=String(req.params.w),id=String(req.params.id),user=await identity(req.headers.authorization);
+    const session=await transaction(user,w,db=>uploadStatus(db,w,id));
+    if (!['reserved','received'].includes(session.state)) throw new Problem('INVALID_TRANSITION');
+    if (req.get('Content-Type')!=='application/octet-stream' || req.get('Content-Encoding')) throw new Problem('VALIDATION_ERROR');
+    const length=Number(req.get('Content-Length'));
+    if (length>MAX_BYTES) throw new Problem('UPLOAD_TOO_LARGE');
+    if (length!==session.byteSize) throw new Problem('CHECKSUM_MISMATCH');
+    const chunks:Buffer[]=[];
+    let size=0;
+    for await (const chunk of req) {
+      size+=chunk.length;
+      if (size>length) throw new Problem('CHECKSUM_MISMATCH');
+      chunks.push(chunk);
+    }
+    return transaction(await identity(req.headers.authorization),w,(db,actor)=>receive(db,actor,w,id,Buffer.concat(chunks,size)));
+  }
+  @Post('workspaces/:w/uploads/:id/complete')
+  @HttpCode(200)
+  async complete(@Req() req:Request) {
+    const w=String(req.params.w),id=String(req.params.id),user=await identity(req.headers.authorization);
+    await transaction(user,w,(db,actor)=>beginComplete(db,actor,w,id,req.body));
+    return transaction(await identity(req.headers.authorization),w,(db,actor)=>persist(db,actor,w,id));
+  }
+  @Delete('workspaces/:w/uploads/:id')
+  @HttpCode(204)
+  async cancel(@Req() req:Request) {
+    const w=String(req.params.w);
+    await transaction(await identity(req.headers.authorization),w,(db,actor)=>cancel(db,actor,w,String(req.params.id)));
   }
 }
 @Module({controllers:[PrivateApi]}) class LocalModule {}

@@ -1,4 +1,4 @@
-"""Windows x64: run the disposable WF-01 integration test or interactive demo."""
+"""Windows x64: run the disposable private archive and quarantine test or demo."""
 import argparse
 from contextlib import ExitStack
 import getpass
@@ -25,9 +25,9 @@ def binary(name):
     return TOOLS / name / PINS[name]["binary"]
 
 
-def ports():
+def ports(count):
     with ExitStack() as stack:
-        sockets = [stack.enter_context(socket.socket()) for _ in range(4)]
+        sockets = [stack.enter_context(socket.socket()) for _ in range(count)]
         for sock in sockets:
             sock.bind(("127.0.0.1", 0))
         return [sock.getsockname()[1] for sock in sockets]
@@ -35,20 +35,24 @@ def ports():
 
 def wait_http(url, proc, expected, seconds=100):
     end = time.monotonic() + seconds
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    last = "no response"
     while time.monotonic() < end:
         if proc.poll() is not None:
             raise RuntimeError(f"Local process exited before readiness (exit {proc.returncode})")
         try:
-            with urllib.request.urlopen(url, timeout=2) as r:
+            with opener.open(url, timeout=2) as r:
                 if r.status == expected:
                     return
+                last = f"HTTP {r.status}"
         except urllib.error.HTTPError as e:
             if e.code == expected:
                 return
-        except (OSError, TimeoutError):
-            pass
+            last = f"HTTP {e.code}"
+        except (OSError, TimeoutError) as e:
+            last = type(e).__name__
         time.sleep(0.35)
-    raise RuntimeError("Timed out waiting for local service")
+    raise RuntimeError(f"Local service readiness timed out after {seconds}s ({last})")
 
 
 def stop_tree(proc):
@@ -78,8 +82,17 @@ def realm(issuer, client_origin, api_secret, client_secret, users):
                      "access.token.claim":"true","id.token.claim":"false","introspection.token.claim":"true"}}]}]}
 
 
-def run(mode):
-    dbp, idp, apip, webp = ports()
+def run(mode, broker_identity=None):
+    from validation_service import KEY_NAME, acl, current_sid, fixture_consumer, invoke, private_directory, separate_profiles
+    identity = None
+    if mode == "custody-test" and not broker_identity:
+        raise ValueError("custody-test requires --broker-identity from the dedicated Windows account")
+    if broker_identity:
+        if mode not in ("demo", "custody-test"):
+            raise ValueError("An external service identity requires demo or custody-test")
+        identity = json.loads(broker_identity.read_bytes())
+        separate_profiles(current_sid(), identity["brokerSid"])
+    dbp, idp, apip, webp, s3p, *internal = ports(12)
     origin = f"http://127.0.0.1:{webp}"
     issuer = f"http://127.0.0.1:{idp}/realms/legasee-local"
     node = binary("node-24.23.0")
@@ -97,6 +110,9 @@ def run(mode):
         work = Path(tmp).resolve()
         if work.parent != scratch_root or not work.name.startswith("legasee-wf01-"):
             raise RuntimeError("Unexpected disposable environment path")
+        # Scope the fixture database, object store and bootstrap credentials to this user and SYSTEM.
+        sid=current_sid()
+        private_directory(work,sid)
         cluster = work/"db"
         def db_tool(name, *args):
             subprocess.run([pg/(name+".exe"),*args],check=True, stdin=subprocess.DEVNULL,
@@ -112,16 +128,20 @@ def run(mode):
         stack.callback(stop_db)
         db_tool("pg_ctl","-D",cluster,"-w","-l",work/"postgres.log","-o",
                 f"-h 127.0.0.1 -p {dbp} -c log_min_error_statement=panic -c log_error_verbosity=terse","start")
-        def sql(statement):
+        def sql(statement, *, migration_name=None):
             result = subprocess.run([pg/"psql.exe","-X","-qAt","-v","ON_ERROR_STOP=1","-h","127.0.0.1",
-                "-p",str(dbp),"-U","fixture_admin","-d","postgres"],input=statement,encoding="utf-8",
+                "-p",str(dbp),"-U","fixture_admin","-d","postgres","-f","-"],input=statement,encoding="utf-8",
                 capture_output=True,env={**os.environ,"PGPASSWORD":admin_pw,"PGCLIENTENCODING":"UTF8"},timeout=30)
             if result.returncode:
+                if migration_name:
+                    # Only repository migrations run here, before accounts or uploads exist.
+                    raise RuntimeError(f"{migration_name}: {result.stderr.strip()}")
                 raise RuntimeError("Local fixture SQL failed: "+str(result.returncode))
             return result.stdout.strip()
         sql("CREATE ROLE legasee_schema NOLOGIN NOSUPERUSER NOBYPASSRLS; "
             f"CREATE ROLE legasee_api LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE PASSWORD '{runtime_pw}';")
-        sql((API/"migrations/001_private_archive.sql").read_text(encoding="utf-8"))
+        for migration in sorted((API/"migrations").glob("*.sql")):
+            sql(migration.read_text(encoding="utf-8"), migration_name=migration.name)
         for _, subject, _ in users:
             sql(f"INSERT INTO legasee.account VALUES ('{uuid.uuid4()}','{issuer}','{subject}',true);")
         # Isolate all Keycloak data, imported credentials, caches and logs from the installed distribution.
@@ -131,13 +151,62 @@ def run(mode):
         imp.mkdir(parents=True)
         fixture = imp/"legasee-local-realm.json"
         fixture.write_text(json.dumps(realm(issuer,origin,api_secret,client_secret,users)),encoding="utf-8")
-        def launch(args, extras, *, safe_diagnostics=False):
-            proc=subprocess.Popen(args,cwd=work,env={**os.environ,**extras},stdin=subprocess.DEVNULL,
+        def launch(args, extras, *, safe_diagnostics=False, base_env=None):
+            proc=subprocess.Popen(args,cwd=work,env={**(os.environ if base_env is None else base_env),**extras},stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL,stderr=None if safe_diagnostics else subprocess.DEVNULL,
                                   creationflags=subprocess.CREATE_NO_WINDOW)
             stack.callback(stop_tree,proc)
             return proc
-        print("Starting isolated Keycloak and PostgreSQL on loopback ...",flush=True)
+        store_dir=work/"storage"
+        store_dir.mkdir()
+        def credentials():
+            return {"accessKeyId":secrets.token_hex(12),"secretAccessKey":secrets.token_urlsafe(32)}
+        admin,writer,reader=credentials(),credentials(),credentials()
+        storage_config=work/"s3.json"
+        storage_config.write_text(json.dumps({"identities":[
+            {"name":role,"credentials":[{"accessKey":creds["accessKeyId"],"secretKey":creds["secretAccessKey"]}],
+             "actions":actions} for role,creds,actions in
+            (("bootstrap",admin,["Admin"]),("intake",writer,["Write:quarantine"]),("verify",reader,["Read:quarantine"]))
+        ]}),encoding="utf-8")
+        flags=("master.port","master.port.grpc","volume.port","volume.port.grpc","filer.port","filer.port.grpc","s3.port.grpc")
+        storage_env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","TEMP","TMP","PATH","COMSPEC"}}
+        weed=launch([binary("seaweedfs-4.56"),"mini","-dir="+str(store_dir),"-ip=127.0.0.1","-ip.bind=127.0.0.1",
+            "-webdav=false","-admin.ui=false","-admin.port.legacy=0","-s3.iam=false","-s3.port.iceberg=0","-s3.port.lance=0","-master.telemetry=false",
+            "-filer.disableDirListing","-filer.exposeDirectoryData=false","-volume.max=8","-master.volumeSizeLimitMB=32",
+            "-s3.config="+str(storage_config),f"-s3.port={s3p}",*(f"-{flag}={p}" for flag,p in zip(flags,internal,strict=True))],{},base_env=storage_env)
+        wait_http(f"http://127.0.0.1:{s3p}/",weed,403,60)
+        def storage_fixture(action,**fields):
+            return subprocess.run([node,API/"local/quarantine-fixture.mjs"],input=json.dumps(
+                {"action":action,"port":s3p,**fields}),text=True,stdout=subprocess.PIPE,check=True,timeout=30).stdout
+        if mode == "custody-fixture":
+            storage_fixture("bucket",admin=admin)
+            key_dir = work/"custody/fixture-key"
+            key_dir.mkdir(parents=True)
+            public = invoke(node, "init", keyFile=str(key_dir/KEY_NAME))
+            keys = {"publicKey":public}
+            (key_dir/"identity.json").write_text(json.dumps(dict(brokerSid=sid, publicKey=public)), encoding="utf-8")
+        elif identity:
+            storage_fixture("bucket",admin=admin)
+            keys={"publicKey":identity["publicKey"]}
+        else:
+            keys=json.loads(storage_fixture("init",admin=admin))
+            if mode=="demo":
+                del keys["privateKey"]
+        if mode != "demo" or identity:
+            worker_pw=secrets.token_urlsafe(32)
+            sql(f"CREATE ROLE legasee_worker LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE "
+                f"IN ROLE legasee_validation_broker PASSWORD '{worker_pw}';")
+            broker_config=dict(dbPort=dbp,dbPassword=worker_pw,storePort=s3p,reader=reader,publicKey=keys["publicKey"])
+            if identity and mode == "demo":
+                service_sid=identity["brokerSid"]
+                config_path=work/"validation.json"
+                config_path.write_text(json.dumps(dict(broker_config,operatorSid=sid,brokerSid=service_sid)),encoding="utf-8")
+                acl(work,"/grant:r",f"*{service_sid}:(X)")
+                acl(config_path,"/grant:r",f"*{service_sid}:(R)")
+                print(f'Schlüsseldienst / Key service: validation_service.py serve "{config_path}" --operator-sid {sid}',flush=True)
+        def check_stored(**fields):
+            assert storage_fixture("verify",privateKey=keys["privateKey"],reader=reader,writer=writer,**fields)=="verified"
+        print("Starting disposable archive with PostgreSQL, private SeaweedFS and Keycloak on loopback ...",flush=True)
         kc_proc=launch([str(kc/"bin/kc.bat"),"start-dev","--db=dev-mem","--cache=local","--import-realm",
              "--http-host=127.0.0.1",f"--http-port={idp}",f"--hostname=http://127.0.0.1:{idp}",
              "--log-level=error"],{"KC_BOOTSTRAP_ADMIN_USERNAME":"fixture-bootstrap",
@@ -146,26 +215,41 @@ def run(mode):
         fixture.unlink()
         common={"LEGASEE_ISSUER":issuer,"LEGASEE_API_PORT":str(apip)}
         server=launch([node,API/"dist/main.js"],{**common,"LEGASEE_DB_PORT":str(dbp),"LEGASEE_DB_PASSWORD":runtime_pw,
+                      "LEGASEE_INTAKE_PUBLIC_KEY":keys["publicKey"],"LEGASEE_S3_PORT":str(s3p),
+                      "LEGASEE_S3_WRITER_ID":writer["accessKeyId"],"LEGASEE_S3_WRITER_SECRET":writer["secretAccessKey"],
                       "LEGASEE_IDP_SECRET":api_secret,"LEGASEE_CURSOR_KEY":secrets.token_urlsafe(32)})
         api=f"http://127.0.0.1:{apip}"
-        wait_http(api+"/v1/me",server,401,25)
+        wait_http(api+"/v1/me",server,401,90)
         client=launch([node,API/"local/client.mjs"],{**common,"LEGASEE_CLIENT_PORT":str(webp),"LEGASEE_CLIENT_SECRET":client_secret},safe_diagnostics=True)
         wait_http(origin+"/client/",client,200,25)
+        def expire_uploads():
+            sql("""WITH expired AS (UPDATE legasee.upload_session SET phase='expired',part_box=NULL
+                WHERE phase IN ('reserved','received') AND expires_at<=now() RETURNING workspace_id,owner_id,id)
+                INSERT INTO legasee.outbox_event(workspace_id,actor_id,aggregate_id,event_type)
+                SELECT workspace_id,owner_id,id,'upload.expired' FROM expired;""")
         if mode=="demo":
             print(f"Nur synthetische Daten / Synthetic data only: {origin}/client/\n"
                   "fixture-a / fixture-b · Ctrl+C beendet die Demo und entfernt die Testdaten.",flush=True)
-            while all(p.poll() is None for p in (client,server,kc_proc)):
-                time.sleep(1)
+            while all(p.poll() is None for p in (client,server,kc_proc,weed)):
+                expire_uploads()
+                time.sleep(5)
             raise RuntimeError("A local service stopped")
+        elif mode in ("custody-test", "custody-fixture"):
+            from test_validation_custody import verify_custody
+            verify_custody(mode,work,node,dict(broker_config,operatorSid=sid,brokerSid=identity["brokerSid"] if identity else sid),
+                           origin,issuer,users,sql)
         else:
             from test_private_archive import verify
-            verify(api,origin,issuer,users,sql,node)
+            verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,
+                   fixture_consumer(work,node,keys,broker_config))
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode",choices=["test","demo"])
+    parser.add_argument("mode",choices=["test","demo","custody-test","custody-fixture"])
+    parser.add_argument("--broker-identity",type=Path,help="Public identity.json from the dedicated validation service profile")
     try:
-        run(parser.parse_args().mode)
+        args=parser.parse_args()
+        run(args.mode,args.broker_identity)
     except KeyboardInterrupt:
         print("Local session closed.")

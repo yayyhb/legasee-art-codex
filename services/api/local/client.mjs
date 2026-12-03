@@ -1,4 +1,4 @@
-// Loopback-only reference client for WF-01. Tokens never leave this server.
+// Loopback-only reference client. Tokens never leave this server.
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -33,16 +33,22 @@ function page(lang,s) {
   <form id="new-archive"><label>${w} <select name="workspace" required></select></label>
   <label>${a} <input name="title" required maxlength="200"></label>
   <label>${p} <input name="person" required maxlength="200"></label><button>${newA}</button></form>
-  <h2>${list}</h2><ul id="archives"></ul><p role="status" id="status"></p><form method="post" action="/client/logout">
+  <h2>${list}</h2><ul id="archives"></ul>
+  <form id="upload"><label>${lang==='de'?'Zielarchiv':'Destination archive'} <select name="destination" required></select></label>
+  <label>${lang==='de'?'Synthetische Datei (bis 1 MiB)':'Synthetic file (up to 1 MiB)'} <input name="file" type="file" required></label>
+  <button>${lang==='de'?'In Quarantäne hochladen':'Upload to quarantine'}</button></form>
+  <button type="button" id="check-upload" disabled>${lang==='de'?'Letzten Upload prüfen':'Check last upload'}</button>
+  <p role="status" id="status"></p><form method="post" action="/client/logout">
   <input type="hidden" name="csrf" value="${s.csrf}"><button>${logout}</button></form><script src="/client/page.js" defer></script>`
   : `<p><a href="/client/login?lang=${lang}">${login}</a></p>`}</main></html>`;
 }
-async function body(req) {
+async function body(req,limit=8192,binary=false) {
   const chunks=[]; let bytes=0;
-  for await (const chunk of req) { bytes+=chunk.length; if(bytes>8192) throw new Error(); chunks.push(chunk); }
-  return Buffer.concat(chunks).toString('utf8');
+  for await (const chunk of req) { bytes+=chunk.length; if(bytes>limit) throw new Error(); chunks.push(chunk); }
+  const data=Buffer.concat(chunks,bytes);
+  return binary?data:data.toString('utf8');
 }
-const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36})?)?)?)$/;
+const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36}(?:\/uploads)?)?|\/uploads\/[a-f0-9-]{36}(?:\/parts\/1|\/complete)?)?)?)$/;
 http.createServer(async(req,res)=>{
   const lang = req.headers['accept-language']?.startsWith('en')?'en':'de';
   const fail=(n)=>{res.statusCode=n; res.end(lang==='de'?'Anfrage nicht verfügbar':'Request unavailable');};
@@ -85,7 +91,7 @@ http.createServer(async(req,res)=>{
       sessionCookie(res,key);return redirect('/client/?lang='+s.lang);
     }
     if(!s?.tokens) return fail(401);
-    if(req.method==='POST' && req.headers.origin!==origin) return fail(403);
+    if(['POST','PUT','DELETE'].includes(req.method) && req.headers.origin!==origin) return fail(403);
     if(req.method==='POST' && path==='/client/logout'){
       if(new URLSearchParams(await body(req)).get('csrf')!==s.csrf) return fail(403);
       sessions.delete(id);sessionCookie(res,'');
@@ -94,12 +100,20 @@ http.createServer(async(req,res)=>{
       return redirect('/client/?lang='+locale);
     }
     const upstream=path.slice('/client/api'.length);
-    if(!path.startsWith('/client/api/') || !paths.test(upstream) || !['GET','POST'].includes(req.method)) return fail(404);
+    if(!path.startsWith('/client/api/') || !paths.test(upstream) || !['GET','POST','PUT','DELETE'].includes(req.method)) return fail(404);
     const headers={Authorization:'Bearer '+s.tokens.access_token,'Accept-Language':lang};
     let data;
-    if(req.method==='POST'){
+    if(req.method!=='GET'){
       if(req.headers['x-csrf-token']!==s.csrf) return fail(403);
-      headers['Idempotency-Key']=req.headers['idempotency-key']??''; headers['Content-Type']='application/json'; data=await body(req);
+      if(req.method==='PUT') {
+        if(!upstream.endsWith('/parts/1') || req.headers['content-type']!=='application/octet-stream' || req.headers['content-encoding']) return fail(422);
+        const length=Number(req.headers['content-length']);
+        if(!Number.isSafeInteger(length) || length<1) return fail(422);
+        if(length>1048576) return fail(413);
+        headers['Content-Type']='application/octet-stream';data=await body(req,length,true);
+      } else if(req.method==='POST') {
+        headers['Idempotency-Key']=req.headers['idempotency-key']??''; headers['Content-Type']='application/json'; data=await body(req);
+      }
     }
     const r=await fetch(api+upstream+url.search,{method:req.method,headers,body:data,redirect:'error',signal:AbortSignal.timeout(8000)});
     for(const k of ['content-type','content-language','etag','location']) if(r.headers.has(k)) res.setHeader(k,r.headers.get(k));

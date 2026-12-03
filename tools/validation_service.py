@@ -1,0 +1,201 @@
+"""Local synthetic validation service. Run init and serve in its dedicated Windows profile."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import csv
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from threading import Event
+
+from validation_runtime import ROOT, SYSTEM, acl, compile_worker
+
+BROKER = ROOT/"services/api/local/validation-broker.mjs"
+KEY_DIR = Path(os.environ["LOCALAPPDATA"])/"legasee-art/validation-keys"
+KEY_NAME = "intake-v1.dpapi"
+CHECK_DESCRIPTOR = """function Confirm-Descriptor($a,$owner,$reader) {
+$t=[Security.Principal.SecurityIdentifier]
+if ($a.GetOwner($t).Value -ne $owner) {exit 1}
+$raw=[Security.AccessControl.RawSecurityDescriptor]::new($a.GetSecurityDescriptorBinaryForm(),0)
+if ($null -eq $raw.DiscretionaryAcl) {exit 1}
+foreach ($r in $a.GetAccessRules($true,$true,$t)) {
+  if ($r.AccessControlType -eq 'Allow' -and $r.IdentityReference.Value -notin @($owner,$reader,'S-1-5-18')) {exit 1}
+}
+}
+"""
+
+
+class MissingWrappingKey(RuntimeError):
+    pass
+
+
+def current_sid():
+    info = subprocess.check_output([SYSTEM/"whoami.exe", "/user", "/fo", "csv", "/nh"], text=True)
+    return next(csv.reader(info.splitlines()))[1]
+
+
+def separate_profiles(operator, broker):
+    pattern = r"S-1-5-21-(?:\d+-){3}\d+"
+    if not all(re.fullmatch(pattern, sid) for sid in (operator, broker)) or broker == operator:
+        raise ValueError("Separate operator and broker Windows profiles are required")
+
+
+def private_directory(work, sid):
+    if work.lstat().st_file_attributes & 0x400 or any(work.iterdir()):
+        raise ValueError("Expected a newly created empty private directory")
+    # Windows/Python may give a fresh temporary directory explicit allow
+    # rules. Removing inheritance alone leaves those rules on its children.
+    script = """$ErrorActionPreference='Stop'
+$dir=[IO.DirectoryInfo]::new([Console]::In.ReadToEnd())
+$acl=$dir.GetAccessControl()
+$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+if ($sid -ne $env:LEGASEE_OWNER -or $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid) {exit 1}
+$acl.SetSecurityDescriptorSddlForm("D:P(A;OICI;FA;;;$sid)(A;OICI;FA;;;SY)",[Security.AccessControl.AccessControlSections]::Access)
+$dir.SetAccessControl($acl)"""
+    proc = subprocess.run([SYSTEM/"WindowsPowerShell/v1.0/powershell.exe","-NoProfile","-NonInteractive","-Command",script],
+                          input=str(work.resolve(strict=True)), text=True, capture_output=True, timeout=15,
+                          env={**os.environ,"LEGASEE_OWNER":sid})
+    if proc.returncode:
+        raise RuntimeError("Could not restrict the new private directory")
+
+
+def invoke(node, action, **fields):
+    r = subprocess.run([node, BROKER], input=json.dumps(dict(action=action, **fields)), text=True,
+                       capture_output=True, timeout=40)
+    if r.returncode:
+        raise RuntimeError("Validation broker operation failed")
+    return r.stdout
+
+
+def prepare(work, key_file, config):
+    if not key_file.is_file():
+        raise MissingWrappingKey("Missing versioned wrapping key")
+    for port in (config["dbPort"], config["storePort"]):
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError("Invalid local service port")
+    compile_worker(work, "services/validator/wave_windows.go", "validate.exe")
+    return dict(dbPort=config["dbPort"], dbPassword=config["dbPassword"], storePort=config["storePort"],
+                reader=config["reader"], publicKey=config["publicKey"], keyFile=str(key_file),
+                python=sys.executable, launcher=str(ROOT/"tools/validation_runtime.py"), work=str(work))
+
+
+def verify_key_permissions(key_dir, sid):
+    key = key_dir/KEY_NAME
+    try:
+        attributes = key.lstat().st_file_attributes
+    except FileNotFoundError:
+        raise MissingWrappingKey("Missing versioned wrapping key") from None
+    if (attributes | key_dir.lstat().st_file_attributes) & 0x400:
+        raise ValueError("Unexpected link in wrapping key path")
+    script = "$ErrorActionPreference='Stop'\n" + CHECK_DESCRIPTOR + """
+$key=[IO.FileInfo]::new([Console]::In.ReadToEnd())
+Confirm-Descriptor $key.Directory.GetAccessControl() $env:LEGASEE_OWNER $env:LEGASEE_OWNER
+Confirm-Descriptor $key.GetAccessControl() $env:LEGASEE_OWNER $env:LEGASEE_OWNER"""
+    proc = subprocess.run([SYSTEM/"WindowsPowerShell/v1.0/powershell.exe","-NoProfile","-NonInteractive","-Command",script],
+                          input=str(key), text=True, capture_output=True, timeout=15, env={**os.environ,"LEGASEE_OWNER":sid})
+    if proc.returncode:
+        raise ValueError("Unexpected wrapping key owner or permissions")
+
+
+def consume(node, options, stop, *, fail_fast, rendezvous=None):
+    while not stop.is_set() and (rendezvous is None or rendezvous.exists()):
+        try:
+            result = invoke(node, "run", **options)
+        except RuntimeError:
+            if fail_fast:
+                raise
+            print("Medienprüfung vorübergehend fehlgeschlagen / Validation temporarily unavailable", flush=True)
+            result = "error"
+        if result != "completed":
+            stop.wait(2 if result == "error" else 0.4)
+
+
+@contextmanager
+def fixture_consumer(work, node, keys, config):
+    # Test-only identity. All inputs, keys, and the database are disposable.
+    stage = work/"validation"
+    stage.mkdir()
+    key_file = stage/KEY_NAME
+    pub = invoke(node, "init", keyFile=str(key_file), fixturePem=keys["privateKey"])
+    if pub != keys["publicKey"]:
+        raise RuntimeError("Fixture key mismatch")
+    options = prepare(stage, key_file, config)
+    stop = Event()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        task = pool.submit(consume, node, options, stop, fail_fast=True)
+        try:
+            yield lambda: invoke(node, "run", **options)
+        finally:
+            stop.set()
+            task.result()
+
+
+def read_operator_config(config_path, operator_sid, sid):
+    shell = SYSTEM/"WindowsPowerShell/v1.0/powershell.exe"
+    check_acl = "$ErrorActionPreference='Stop'\n" + CHECK_DESCRIPTOR + """
+$f=[IO.File]::Open([Console]::In.ReadToEnd(),'Open','Read','Read')
+try {
+if ($f.Length -gt 16384) {exit 1}
+Confirm-Descriptor $f.GetAccessControl() $env:LEGASEE_OPERATOR $env:LEGASEE_BROKER
+$reader=[IO.StreamReader]::new($f,[Text.Encoding]::UTF8)
+[Console]::Write($reader.ReadToEnd())
+} finally {$f.Dispose()}"""
+    proc = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", check_acl],
+                          input=str(config_path.resolve(strict=True)), text=True, capture_output=True, timeout=15,
+                          env={**os.environ, "LEGASEE_OPERATOR": operator_sid, "LEGASEE_BROKER": sid})
+    if proc.returncode:
+        raise ValueError("Untrusted or unreadable operator configuration")
+    config = json.loads(proc.stdout)
+    if config["operatorSid"] != operator_sid or config["brokerSid"] != sid:
+        raise ValueError("Unexpected configuration identities")
+    return config
+
+
+def read_service_config(config_path, operator_sid, sid):
+    separate_profiles(operator_sid, sid)
+    return read_operator_config(config_path, operator_sid, sid)
+
+
+def run_service(node, config, key_dir, rendezvous, *, once=False):
+    sid = current_sid()
+    identity = json.loads((key_dir/"identity.json").read_bytes())
+    if identity != dict(brokerSid=sid, publicKey=config["publicKey"]) or config["brokerSid"] != sid:
+        raise ValueError("Key identity or operator mismatch")
+    verify_key_permissions(key_dir, sid)
+    with tempfile.TemporaryDirectory(prefix="legasee-validator-") as tmp:
+        work = Path(tmp).resolve()
+        private_directory(work, sid)
+        options = prepare(work, key_dir/KEY_NAME, config)
+        if once:
+            return invoke(node, "run", **options)
+        consume(node, options, Event(), fail_fast=False, rendezvous=rendezvous)
+
+
+def service():
+    from run_private_archive import binary
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("init")
+    serve = commands.add_parser("serve")
+    serve.add_argument("config", type=Path)
+    serve.add_argument("--operator-sid", required=True)
+    args = parser.parse_args()
+    sid, node = current_sid(), binary("node-24.23.0")
+    if args.action == "init":
+        KEY_DIR.mkdir(parents=True, exist_ok=False)
+        private_directory(KEY_DIR, sid)
+        pub = invoke(node, "init", keyFile=str(KEY_DIR/KEY_NAME))
+        descriptor = json.dumps(dict(brokerSid=sid, publicKey=pub))
+        (KEY_DIR/"identity.json").write_text(descriptor, encoding="utf-8")
+        print(descriptor)
+        return
+    config = read_service_config(args.config, args.operator_sid, sid)
+    run_service(node, config, KEY_DIR, args.config)
+
+
+if __name__ == "__main__":
+    service()

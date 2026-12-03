@@ -1,8 +1,14 @@
 # Test strategy and acceptance evidence
 
-The catalog defines full acceptance. The [WF-01 evidence record](../review/m1-private-archive.txt) identifies the T-01/02/11/19/21/23 cases exercised against the local application. The remaining catalog is outstanding. The package checker validates packaging separately.
+The catalog defines full acceptance. The [WF-01 evidence record](../review/m1-private-archive.txt) identifies the T-01/02/11/19/21/23 cases exercised against the local application. The [WF-02 intake record](../review/m1-quarantine.txt) covers the local T-03 quarantine subset and its access, language and retry checks. The package checker validates packaging separately.
+
+The [validation queue test](../../tools/test_validation_queue.py) uses the broker role against uploads submitted through the API. It covers competing claims, expiry, retry exhaustion, revoked membership and a changed media version. The runner also compares the encrypted quarantine object's decrypted bytes with its original fixture. Its browser test observes both parser outcomes. Broker tests exercise integrity failures, result-event rollback and visibility after revocation. See the [integration record](../review/m1-validation.txt).
 
 ## Test environments and fixtures
+
+The [custody test](../../tools/test_validation_custody.py) exercises WF-02 and D-11. Its one-profile mode checks restart continuity, refusal of a missing key, cancellation after revocation, and rejection of an overbroad configuration ACL. Its dedicated-account mode additionally probes the key-file ACL and cross-profile decryption. [Execution record](../review/m1-key-custody.txt)
+
+The [Windows media sandbox fixture](../../tools/test_media_sandbox.py) checks file, process, memory and time boundaries on the actual host. The same loopback listener must be reachable by its control process and unreachable from the worker. After these checks, a separate executable evaluates a narrow PCM WAV format. Read the [host evidence](../review/m1-media-sandbox.txt) for the observed network outcome and limits.
 
 Use synthetic media and fictional people, including two unrelated workspaces, overlapping user memberships, a living subject, a historical subject without an account, three conflicting perspectives, an inactive room member, expired invitation, accepted/unaccepted stewards, disputed claim, sealed capsule, a declined recipient, unresolved public rights and an expiring grant. Include accented/Unicode names, unknown/approximate dates, DST transitions, very long German text, unsupported media and malicious fixtures. Never copy real family archives, death certificates or production tokens into tests.
 

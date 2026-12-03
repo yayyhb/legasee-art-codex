@@ -2,9 +2,15 @@
 
 **M0 is complete. G0 passed on 2026-12-02 for local M1 development with synthetic data.** The [M0 decision and evidence record](../review/m0-review.txt) identifies the accountable owner, delegated reviewer, technical decisions and limits. G1–G5 remain NOT PASSED.
 
-M1 has started with WF-01. The [first implementation record](../review/m1-private-archive.txt) covers real local sign-in, private archive creation, and same- and cross-workspace denial. Next is WF-02 quarantine and verified original preservation.
+M1 includes local sign-in, private archive creation and one-part uploads to encrypted quarantine. The fixture uses a 1 MiB file limit, a 4 MiB workspace budget, at most 64 charged sessions and a 15-minute incomplete-session lifetime. These are reversible local D-10 test settings. D-10 product limits remain open. The next WF-02 dependencies are acceptance under a dedicated D-11 Windows identity, broader media safety checks and authorized promotion to private original storage. [Private archive evidence](../review/m1-private-archive.txt) · [Quarantine evidence](../review/m1-quarantine.txt)
+
+Local D-11/D-15 implementation decision, 2026-12-03. Record the canonical PCM structure check as a private verdict on the job. Keep accepted and unsupported bytes in quarantine. A 30-second renewable lease fences execution and result commit. Recheck the original authority snapshot before returning a verdict. The automated run uses a disposable same-profile key. Separate-profile operation, key recovery and authorized promotion require further evidence. [Integrated validation record](../review/m1-validation.txt)
 
 ## Milestones
+
+WF-02, D-11 acceptance decision. Exercise restart and missing-key behavior on disposable uploads. Use the same key initializer for a second, unused RSA key to test cross-profile decryption. The custodian retains the provisioned wrapping key. Distinct-account evidence requires the dedicated test run. [Key custody record](../review/m1-key-custody.txt)
+
+D-10/D-15 fixture choice, 2026-12-02. The first isolated format check is limited to generated PCM WAV with a 44-byte canonical header at the existing 1 MiB test ceiling. Local worker settings are one process, 96 MiB committed memory, two seconds of user CPU time and a five-second wall deadline for this validator. Production format support and budgets remain open. [D-15 host evidence](../review/m1-media-sandbox.txt)
 
 | Milestone | Outcome | Main requirements | Entry / exit |
 | --- | --- | --- | --- |

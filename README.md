@@ -2,7 +2,7 @@
 
 **One life. Many perspectives.** / **Ein Leben. Viele Perspektiven.**
 
-Specification baseline 1.0 · **M1 in progress, 2026-12-02.** The first local application flow supports sign-in, workspace creation and a private archive for a living person.
+Specification baseline 1.0 · **M1 in progress, 2026-12-02.** A synthetic account can sign in, create a private archive for a living person and upload a file to encrypted local quarantine.
 
 This repository contains the 15 agreed development documents, a package checker, M0 decision evidence and tools for installing the local development environment. **G0 passed on 2026-12-02 for local M1 development using synthetic data and EUR 0 in external services.** Product acceptance starts at G1. [G0 assessment](docs/review/m0-review.txt)
 
@@ -26,7 +26,19 @@ npm.cmd ci --prefix services/api --ignore-scripts --no-fund
 
 Set two **disposable test passwords** at the hidden prompts. Open the printed loopback address, sign in as `fixture-a`, create a workspace, then an archive. Use a separate private browser window to sign in as `fixture-b`. The client supports German and English. Use generated test data only. Ctrl+C ends the demo and removes its temporary PostgreSQL database and Keycloak realm. Each run starts empty.
 
-Replace `demo` with `test` for the automated API and browser checks. Test mode generates its credentials and uses the installed Edge or Chrome. The runner compiles the service and applies the first SQL migration on every run. See the [toolchain setup](docs/engineering/DEPLOYMENT.md), [implemented API contract](packages/contracts/private-archive.yaml) and [acceptance evidence](docs/review/m1-private-archive.txt). The full M1 media and export path remains open at G1.
+Select the destination archive, choose a generated file of 1 byte to 1 MiB and submit it to quarantine. After an interrupted transfer, selecting the same file and destination again in the same tab resumes the session. The status shows when the bytes have reached SeaweedFS. Closing the demo discards its temporary database and objects. A separately provisioned service keeps its key in its own profile.
+
+Replace `demo` with `test` for the automated API and browser checks. Test mode generates its credentials, compiles the service, applies the migrations and uses the installed Edge or Chrome. The test compares the stored bytes with the original fixture. The browser test checks a canonical WAV and an unsupported file using a disposable DPAPI key. Promotion to private original storage, playback and export remain open at G1. [Toolchain setup](docs/engineering/DEPLOYMENT.md) · [API contract](packages/contracts/private-archive.yaml) · [WF-01 evidence](docs/review/m1-private-archive.txt) · [WF-02 intake evidence](docs/review/m1-quarantine.txt)
+
+Each completed upload queues a private validation job. With a validation service attached, use **Check last upload** or **Letzten Upload prüfen** to read the result. Both outcomes keep the file in quarantine. The default demo queues work. To attach a broker running under a separate Windows account, follow [local service setup](docs/engineering/DEPLOYMENT.md#dedicated-local-validation-service).
+
+Run `python -B tools/run_private_archive.py custody-fixture` to exercise a service restart, missing wrapping key and membership revocation with disposable browser uploads in one Windows profile. The separate `custody-test` command requires the public descriptor from the broker account and tests cross-account key access. [Two-account acceptance](docs/engineering/DEPLOYMENT.md#two-account-acceptance)
+
+On the prepared Windows x64 workstation, run the separate media sandbox check with the command below. It builds two local executables using the installed Go 1.26.4 standard library. It exercises Windows isolation and then checks generated PCM WAV fixtures. [Host test and scope](docs/review/m1-media-sandbox.txt)
+
+```powershell
+& "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/test_media_sandbox.py
+```
 
 ## Document map — the agreed 15 files
 

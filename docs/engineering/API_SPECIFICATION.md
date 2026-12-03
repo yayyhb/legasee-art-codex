@@ -1,6 +1,8 @@
 # Proposed API contract
 
-Status: the [local WF-01 OpenAPI 3.1 contract](../../packages/contracts/private-archive.yaml) describes the six implemented operations, including the primary person input and DE/EN problem responses. The larger surface below remains the target. DATABASE owns entity/state names; SECURITY_PRIVACY owns effective rights.
+The [local OpenAPI 3.1 contract](../../packages/contracts/private-archive.yaml) describes six account/archive operations and five quarantine upload operations with DE/EN problem responses. The larger surface below remains the target. DATABASE owns entity/state names; SECURITY_PRIVACY owns effective rights.
+
+Completing an upload also queues its validation inside the quarantine transaction. The response still reports `quarantined`. The job ID, attempt and lease are private database data. The upload DTO adds optional, nullable `validation`. A matching canonical WAV yields `pcm_match`; other file structures yield `unsupported`. A pending or invalidated result yields null. Existing state values and export formats are unchanged. Strict mobile decoders must accept the extra field before release.
 
 ## Transport and identity
 
@@ -72,6 +74,8 @@ Codes: `VALIDATION_ERROR` 422, `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUN
 `CitationInput = {label,citationText,sourceUrl?,accessedOn?,licenseLabel?,rightsRecordId?,claimType}`. `RightsInput = {rightsHolderLabel,basis,permittedUses,territory?,expiresAt?,evidenceUploadReference?}`. Reject unsupported fields and executable markup; safe text rendering is required.
 
 ## Upload, ingestion and import
+
+In the implemented local subset, reserve under the target archive with the source SHA-256. Send one bounded binary part to `PUT W/uploads/{uploadId}/parts/1` with its exact length, then complete with `{partManifest:[1],sha256}`. `GET W/uploads/{uploadId}` returns status. Replaying a reservation, identical received part or completion is safe within its documented state. `DELETE` releases a reserved or received session. The API issues no read URL. Target multipart instructions, broader media checks and media delivery remain outstanding. The new routes are additive for existing archive clients. Mobile and portable export compatibility require testing when those clients and schemas exist.
 
 | Method and route | Input → output | Authorization / behavior |
 | --- | --- | --- |

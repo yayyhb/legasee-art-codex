@@ -1,0 +1,76 @@
+WF-02 | Isolated PCM fixture on Windows x64 | 2026-12-02
+========================================================
+Entry G0. Local synthetic subset of REQ-03/22/23 and T-03/22/23.
+Implementation and automated check operator: Codex. The source hashes are in
+package-manifest.json. G1 remains open.
+
+The host test builds the confinement probe and structural WAV validator
+from checked-in Go source. The build uses the installed Go 1.26.4 standard
+library with its module proxy disabled. The suite prepares generated data,
+a disposable compiler cache, per-attempt WAV staging and temporary Windows
+AppContainer profiles. The archive demo and the database job state machine
+are outside this test.
+
+Command on this Windows 11 26H2 x64 workstation, build 26300.9974:
+
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/test_media_sandbox.py
+
+Final run exited 0. Both generated valid files passed, including one at
+exactly 1 MiB. Six inputs returned the expected rejection code: a truncated
+file, inconsistent sample and byte rates, plain text, trailing bytes, an
+empty data chunk and a valid-shaped WAV two bytes above the fixture limit.
+The host compared all eight staged files byte for byte after worker exit.
+
+The fixture starts the trusted executable suspended in a Windows job,
+opts out of ALL APPLICATION PACKAGES, requests zero capabilities and
+disables handle inheritance. It checks the package SID, integrity level,
+capability count and loopback exemptions before resume. It gives the process read access
+to the input and read/execute access to the staged executable. It denies
+file changes to its package SID in the fresh profile tree. During development
+the probe created a file in AC despite that initial restriction. The launcher
+now sets a mandatory Medium integrity label throughout its own fresh profile
+after process creation while the Low-integrity worker is still suspended.
+The regression checks each enumerated profile directory for an explicit
+Windows write refusal and the supervisor checks for a residual marker.
+
+The probe reads the expected bytes and checks that Windows returns access
+denied for the other profile's input, a broker-only file and a file granted
+to ALL APPLICATION PACKAGES. It tests denial of writes to the input, staging
+and profile storage. A broker-only sentinel is absent from the child
+environment. A child process cannot start. A small memory commitment succeeds
+and a commitment larger than the 96 MiB job limit fails. A sleeping job is
+terminated at its wall deadline. The CPU test requires a quota exit after
+the kernel reports at least two seconds of user CPU time.
+
+The same probe binary outside the container reaches the loopback listener.
+Inside the LPAC, Winsock initialization returned 10107. The listener saw
+no connection. The test records the initialization failure separately from
+an explicit socket access denial. It makes no connection to an external
+host. These observations apply to this workstation and token.
+
+The validator reads a fixed 44-byte header and compares its declared sizes
+to the open file's length. This fixture admits RIFF/WAVE PCM with a single
+canonical fmt chunk followed by a data chunk, one channel, 8 kHz, 16 bits,
+complete samples and at most 1 MiB. Any 16-bit sample value is permitted.
+A structural verdict conveys no playback rights or malware assurance.
+
+Review locations
+  tools/windows_media_sandbox.py        process attributes, token and limits
+  tools/test_media_sandbox.py           staging, ACLs, build and acceptance
+  tools/fixtures/confinement_windows.go bounded negative probes
+  services/validator/wave_windows.go    fixed-size format check
+
+The next integration needs the D-11 key service to expose only the source
+authorized for a live lease. It must recheck authority and versions before
+committing a verdict or promoting an original. Key recovery, abrupt broker
+death and cleanup, malware screening, broader formats, FFmpeg isolation
+and end-to-end preservation through export remain open. The user-facing
+DE/EN quarantine status still describes the actual demo endpoint. This fixture
+introduces no change to the HTTP, mobile, database or offline export schemas.
+
+Platform and format references
+  https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer
+  https://learn.microsoft.com/en-us/windows/win32/api/netfw/nf-netfw-networkisolationgetappcontainerconfig
+  https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information
+  https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-
+  https://learn.microsoft.com/en-us/windows/win32/api/mmreg/ns-mmreg-waveformatex

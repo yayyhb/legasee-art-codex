@@ -1,0 +1,114 @@
+M1 implementation record | WF-02 private file intake | 2026-12-02
+================================================================
+
+Entry gate G0, local synthetic data, EUR 0 in external services. G1 is open.
+Implementation and automated check operator: Codex.
+Intake candidate: services/api 0.2.0, migrations 001 and 002, OpenAPI 3.1.
+API dependency lock SHA-256:
+54dd044840a49366ba132131225e35ebfd19782107a854acee45f88c5c1e7cbe
+
+An authenticated archive controller selects a destination and a synthetic
+file in the German/English client. Completion stores the sealed source in
+the private SeaweedFS quarantine bucket. The UI confirms pending media
+validation. No HTTP operation returns source bytes. The one-part transport
+supports retries across interruptions, including reselecting the same file
+in the same browser tab after reload. D-10 fixture settings are 1 MiB per
+file, 4 MiB and 64 charged sessions per workspace, and 15 minutes for
+incomplete reservations. These values apply to the disposable test only.
+
+Verification on Windows x64, December 2, 2026
+--------------------------------------------
+Node 24.23.0, npm 11.21.3, Keycloak 26.8.2, PostgreSQL 18.7, SeaweedFS
+4.56, AWS SDK client-s3 3.1183.0 and local headless Edge.
+Commands from the repository root in an activated PowerShell:
+
+  npm.cmd ci --prefix services/api --ignore-scripts --no-fund --registry=https://registry.npmjs.org
+  & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/run_private_archive.py test
+  redocly.cmd lint packages/contracts/private-archive.yaml
+  openapi-typescript.cmd packages/contracts/private-archive.yaml -o packages/contracts/private-archive.d.ts --check
+
+Clean install restored 151 packages. npm reported zero known findings at
+the time of this check. The runner rebuilt TypeScript, applied both SQL
+migrations in a fresh cluster and exercised the browser, API and storage.
+Redocly accepted the contract, and the client type check succeeded.
+
+* REQ-03 / T-03. The synthetic binary contains every byte value, NUL and
+  CRLF. Size or digest mismatch and a wrong completion manifest fail.
+  The independent fixture reads the actual S3 object using a scoped reader,
+  opens its envelope, and compares every byte to the source. It also checks
+  the separately sealed source filename and declared MIME. Altering the
+  sealed payload fails authenticated decryption. Expiry and cancellation
+  clear staging. A second cleanup produces no extra expiry event.
+* REQ-01/11 / T-01/11. Non-owner users, including a workspace owner with
+  no grant on the archive, cannot reserve, inspect, complete, write or
+  cancel another controller's upload. Suspending membership or blocking
+  the archive or media stops completion. Read-only mode blocks completion.
+  Both anonymous S3 reads and reads using the API write credential receive
+  HTTP 403. The part endpoint rejects GET and byte-range retrieval.
+* REQ-19/21 / T-19/21. Edge submits files with labelled German and English
+  controls via the keyboard. An interrupted German completion shows the
+  localized connection error. Reload, reselect and retry use the same
+  upload session. Both languages confirm quarantine via a status region.
+  Manual assistive-technology and real-device reviews remain open.
+* REQ-23 / T-23. Duplicate reservations and parts are safe. Simultaneous
+  reservations from two controllers compete for the last workspace capacity.
+  Exactly one succeeds. A forced outbox failure after the S3 write leaves
+  recoverable sealed staging. Concurrent completion retries converge on one
+  media.quarantined event and remove staging. WF-01 regression checks pass.
+
+Validation queue follow-up | migration 003 | December 2, 2026
+------------------------------------------------------------
+REQ-03/11/23, WF-02, local subsets of T-03/11/23. Codex ran the test
+command above against a fresh Windows PostgreSQL cluster with migrations
+001 through 003, the local issuer, object store, API and headless browser.
+The runner exited 0. Redocly lint and the generated type check also exited
+0 using the pinned Node CLI tools. Initial runs exposed a disallowed SQL
+function setting and a readiness timeout before the API tests. The final
+run used transaction-local scope settings and a 90-second API startup limit.
+
+An authenticated completion creates one metadata-only validation job in the
+same commit as the quarantine event. A forced job insert failure rolled back
+the event and left the upload finalizing. Repeated completion recovered it.
+Two broker sessions competed for one job. Only one received attempt 1.
+The test advanced deadlines in the disposable database, checked the delay
+before reassignment and observed three attempts followed by dead_letter.
+Expired and superseded attempts could not renew. Suspending and reinstating
+membership before claim cancelled the old job. Changing the media version
+after claim cancelled it at heartbeat. The broker lacked SELECT on uploads
+and UPDATE on jobs. The API role lacked claim and job-read privileges.
+
+The demo queues work for a future validator. The test assumes the NOLOGIN
+broker role to exercise claim and heartbeat. These operations return only
+job metadata. Isolated parsing, durable key recovery and conditional promotion
+still need separate evidence before originals can be made available.
+Source: services/api/migrations/003_validation_queue.sql
+Test: tools/test_validation_queue.py (called by tools/test_quarantine.py)
+
+Review locations
+----------------
+services/api/migrations/002_quarantine.sql  restricted media, RLS, quota,
+  account/member/ancestor locking and upload state constraints
+services/api/src/quarantine.ts and main.ts  sealing, admission, part and
+  completion transitions, authenticated HTTP routes and storage replay
+services/api/local/page.js and client.mjs  browser controls and session proxy
+services/api/local/browser-test.mjs and tools/test_quarantine.py  acceptance
+services/api/local/quarantine-fixture.mjs  independent storage readback
+tools/run_private_archive.py  setup, identities, expiration and teardown
+packages/contracts/private-archive.yaml  additive transport contract
+
+Operational boundaries and next dependency
+------------------------------------------
+The loopback-only fixture trusts the workstation operator. The supervisor
+creates a disposable wrapping keypair. The API gets only the public key.
+The test supervisor keeps the private test key in memory for readback. The
+interactive demo discards it. SeaweedFS receives ciphertext; the API keeps
+sealed staging until durable acknowledgement. After an interrupted final
+write, an authorized completion replay is required while this run exists.
+
+The fixture does not establish durable D-11 key custody or recovery.
+True multipart upload, unattended job reconciliation and D-15 isolation
+acceptance remain open. The next step is an isolated validator with bounded
+resources, followed by authorized promotion and fixity verification in
+original storage. Type detection, derivatives, playback and portable export
+still need end-to-end evidence. The supplied MIME is advisory. This record
+covers source preservation through quarantine only.

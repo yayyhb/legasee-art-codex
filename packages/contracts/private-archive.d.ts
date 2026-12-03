@@ -97,10 +97,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/archives/{archiveId}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reserve one private synthetic upload and its workspace quota */
+        post: operations["reserveUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        /** Read the authorized session state */
+        get: operations["uploadStatus"];
+        put?: never;
+        post?: never;
+        /** Release an incomplete reservation and discard its staged bytes */
+        delete: operations["cancelUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/uploads/{uploadId}/parts/1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Receive the one bounded part for a local synthetic upload
+         * @description Requires Content-Length equal to the reservation and identity encoding. Identical part retries are safe before completion.
+         */
+        put: operations["putUploadPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/uploads/{uploadId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalize the sealed bytes in private quarantine storage
+         * @description Retrying with the same session and manifest resumes an interrupted storage acknowledgement.
+         */
+        post: operations["completeQuarantineUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Digest: string;
+        Upload: {
+            id: components["schemas"]["Id"];
+            workspaceId: components["schemas"]["Id"];
+            archiveId: components["schemas"]["Id"];
+            mediaId: components["schemas"]["Id"];
+            byteSize: number;
+            /** @enum {string} */
+            state: "reserved" | "received" | "finalizing" | "quarantined" | "cancelled" | "expired";
+            /**
+             * @description Optional structural verdict for the current authorized scope. The source stays in quarantine.
+             * @enum {string|null}
+             */
+            validation?: "pcm_match" | "unsupported" | null;
+            /**
+             * Format: date-time
+             * @description Deadline for reserved and received sessions
+             */
+            expiresAt: string;
+        };
         /** Format: uuid */
         Id: string;
         Label: string;
@@ -146,6 +253,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description Authorized upload status */
+        Upload: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Upload"];
+            };
+        };
         /** @description Localized safe error (DE or EN), with a stable machine code */
         Problem: {
             headers: {
@@ -164,6 +280,7 @@ export interface components {
         };
     };
     parameters: {
+        UploadId: components["schemas"]["Id"];
         WorkspaceId: components["schemas"]["Id"];
         /** @description Encode at least 16 random bytes, e.g. as an unpadded base64url value or a UUID. */
         IdempotencyKey: string;
@@ -346,6 +463,122 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    reserveUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Encode at least 16 random bytes, e.g. as an unpadded base64url value or a UUID. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    filename: components["schemas"]["Label"];
+                    mime: string;
+                    byteSize: number;
+                    sha256: components["schemas"]["Digest"];
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["Upload"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    uploadStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Upload"];
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled or already cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putUploadPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            200: components["responses"]["Upload"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeQuarantineUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sha256: components["schemas"]["Digest"];
+                    partManifest: 1[];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["Upload"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

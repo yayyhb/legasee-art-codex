@@ -8,6 +8,10 @@ const problems = {
   IDEMPOTENCY_CONFLICT: [409, 'Request key already used', 'Anfrageschlüssel bereits verwendet'],
   PROVIDER_UNAVAILABLE: [503, 'Service unavailable', 'Dienst nicht verfügbar'],
   INTERNAL_ERROR: [500, 'Request failed', 'Anfrage fehlgeschlagen'],
+  QUOTA_EXCEEDED: [409, 'Local upload budget reached', 'Lokales Uploadkontingent ausgeschöpft'],
+  UPLOAD_TOO_LARGE: [413, 'File exceeds the local size limit', 'Datei überschreitet das lokale Größenlimit'],
+  INVALID_TRANSITION: [409, 'Upload unavailable in this state', 'Upload in diesem Zustand nicht möglich'],
+  CHECKSUM_MISMATCH: [422, 'File size or checksum differs', 'Dateigröße oder Prüfsumme weicht ab'],
 } as const;
 export class Problem extends Error {
   constructor(readonly code: keyof typeof problems) { super(code); }

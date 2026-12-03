@@ -1,0 +1,5 @@
+# The package manifest verifies working-tree bytes on every platform.
+* text=auto eol=lf
+docs/review/review-report.json text eol=crlf
+docs/review/traceability.json text eol=crlf
+package-manifest.json text eol=crlf

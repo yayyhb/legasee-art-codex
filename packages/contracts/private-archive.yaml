@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: legasee.art local private archive
-  version: 0.1.0
-  description: Implemented WF-01 subset, for local synthetic accounts.
+  version: 0.2.0
+  description: Local synthetic accounts, private archives and bounded quarantine intake.
   license:
     name: No license granted (see package terms)
     url: ../../README.md
@@ -118,10 +118,89 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Archive' } } }
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/archives/{archiveId}/uploads:
+    parameters:
+      - { $ref: '#/components/parameters/WorkspaceId' }
+      - { name: archiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      operationId: reserveUpload
+      summary: Reserve one private synthetic upload and its workspace quota
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [filename, mime, byteSize, sha256]
+              properties:
+                filename: { $ref: '#/components/schemas/Label' }
+                mime: { type: string, pattern: '^[a-z0-9.+-]{1,60}/[a-z0-9.+-]{1,60}$' }
+                byteSize: { type: integer, minimum: 1, maximum: 1048576 }
+                sha256: { $ref: '#/components/schemas/Digest' }
+      responses:
+        '201': { $ref: '#/components/responses/Upload' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/uploads/{uploadId}:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }, { $ref: '#/components/parameters/UploadId' }]
+    get:
+      operationId: uploadStatus
+      summary: Read the authorized session state
+      responses:
+        '200': { $ref: '#/components/responses/Upload' }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: cancelUpload
+      summary: Release an incomplete reservation and discard its staged bytes
+      responses:
+        '204': { description: Cancelled or already cancelled }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/uploads/{uploadId}/parts/1:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }, { $ref: '#/components/parameters/UploadId' }]
+    put:
+      operationId: putUploadPart
+      summary: Receive the one bounded part for a local synthetic upload
+      description: Requires Content-Length equal to the reservation and identity encoding. Identical part retries are safe before completion.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        '200': { $ref: '#/components/responses/Upload' }
+        '422': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/uploads/{uploadId}/complete:
+    parameters: [{ $ref: '#/components/parameters/WorkspaceId' }, { $ref: '#/components/parameters/UploadId' }]
+    post:
+      operationId: completeQuarantineUpload
+      summary: Finalize the sealed bytes in private quarantine storage
+      description: Retrying with the same session and manifest resumes an interrupted storage acknowledgement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sha256, partManifest]
+              properties:
+                sha256: { $ref: '#/components/schemas/Digest' }
+                partManifest: { type: array, items: { type: integer, const: 1 }, minItems: 1, maxItems: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/Upload' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
+    UploadId: { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
     WorkspaceId: { name: workspaceId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
     IdempotencyKey:
       name: Idempotency-Key
@@ -130,6 +209,9 @@ components:
       required: true
       schema: { type: string, pattern: '^[A-Za-z0-9_~-]{22,128}$' }
   responses:
+    Upload:
+      description: Authorized upload status
+      content: { application/json: { schema: { $ref: '#/components/schemas/Upload' } } }
     Problem:
       description: Localized safe error (DE or EN), with a stable machine code
       content:
@@ -144,6 +226,23 @@ components:
               title: { type: string }
               requestId: { $ref: '#/components/schemas/Id' }
   schemas:
+    Digest: { type: string, pattern: '^[0-9a-f]{64}$' }
+    Upload:
+      type: object
+      additionalProperties: false
+      required: [id, workspaceId, archiveId, mediaId, state, byteSize, expiresAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        workspaceId: { $ref: '#/components/schemas/Id' }
+        archiveId: { $ref: '#/components/schemas/Id' }
+        mediaId: { $ref: '#/components/schemas/Id' }
+        byteSize: { type: integer, minimum: 1, maximum: 1048576 }
+        state: { type: string, enum: [reserved, received, finalizing, quarantined, cancelled, expired] }
+        validation:
+          type: [string, 'null']
+          enum: [pcm_match, unsupported, null]
+          description: Optional structural verdict for the current authorized scope. The source stays in quarantine.
+        expiresAt: { type: string, format: date-time, description: Deadline for reserved and received sessions }
     Id: { type: string, format: uuid }
     Label: { type: string, minLength: 1, maxLength: 200 }
     DateRangeBound: { type: [string, 'null'], format: date }

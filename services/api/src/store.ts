@@ -34,7 +34,7 @@ export async function workspace(db:PoolClient,id:string) {
 export async function me(db:PoolClient,actor:string) {
   return {id:actor, workspaces:(await db.query('SELECT '+workspaceFields+' FROM workspace WHERE is_member(id) ORDER BY created_at,id')).rows};
 }
-async function once(db:PoolClient, actor:string, route:string, key:string|undefined, input:unknown, create:(id:string)=>Promise<void>) {
+export async function once(db:PoolClient, actor:string, route:string, key:string|undefined, input:unknown, create:(id:string)=>Promise<void>) {
   if (!key || !/^[A-Za-z0-9_~-]{22,128}$/.test(key)) return invalid();
   const digest=hash(key), body=hash(JSON.stringify(input));
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[actor+route+digest]);
@@ -50,7 +50,7 @@ async function once(db:PoolClient, actor:string, route:string, key:string|undefi
   await db.query("INSERT INTO request_key VALUES($1,$2,$3,$4,$5,now()+interval '24 hours')",[...args,body,id]);
   return id;
 }
-async function emit(db:PoolClient,w:string,actor:string,id:string,type:string) {
+export async function emit(db:PoolClient,w:string,actor:string,id:string,type:string) {
   await db.query('INSERT INTO outbox_event(workspace_id,actor_id,aggregate_id,event_type) VALUES($1,$2,$3,$4)',[w,actor,id,type]);
 }
 export async function newWorkspace(db:PoolClient,actor:string,key:string|undefined,name:unknown) {

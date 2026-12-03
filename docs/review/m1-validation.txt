@@ -1,0 +1,67 @@
+WF-02 | Browser upload through isolated structural validation | 2026-12-03
+
+Local M1 increment under G0. G1 remains open.
+Implementation and automated check operator: Codex.
+Scope: generated fixtures only, Windows x64, migrations 001 through 004.
+
+Observed user behavior
+
+An authenticated controller submitted a generated 46-byte mono 8 kHz,
+16-bit PCM WAV through the German reference client, including recovery
+from an interrupted completion. The status button returned the WAV match.
+The same session switched to English, submitted a text file and received
+the unsupported-format result. Both jobs emitted one completion event.
+The source stayed in encrypted quarantine. The status route returns a
+verdict only while the original authority and version snapshot still match.
+
+Implementation
+
+The worker connects to PostgreSQL using its own non-owner login and reads
+only from the private quarantine bucket. Its source operation locks the
+live job, account, membership, workspace, archive, media and upload.
+The broker checks the ciphertext length, unwraps the version-1 key using
+CurrentUser DPAPI, authenticates the source envelope with its object-bound
+context, and checks plaintext length and SHA-256. It renews the lease
+before key use and before parsing. The parser receives a read-only staged
+file in a fresh Windows LPAC. Result commit obtains the authority locks
+again and writes both the verdict and the outbox event. Any integrity,
+key, isolation or commit failure leaves the upload quarantined. The API
+holds the wrapping public key and the intake writer credentials.
+
+Checks on this workstation
+
+- tools/run_private_archive.py test: authenticated browser outcomes, S3
+  read restrictions, byte-exact readback, concurrent claims, leases and
+  retry exhaustion. The non-owner broker skipped a job after revocation
+  and restoration. A changed media version prevented a claimed attempt
+  from committing. A deliberately wrong stored digest produced no result.
+  An injected outbox error rolled back the verdict. The next attempt
+  committed one event. An unrelated workspace member could not read the
+  result. After revocation and restoration the uploader saw a null verdict.
+- tools/test_media_sandbox.py: scoped reads, write denials, loopback denial,
+  process and memory limits, wall and CPU termination. Two PCM fixtures
+  matched and six invalid or unsupported fixtures were rejected.
+- Disposable key checks: fresh DPAPI-protected key creation, refusal to
+  regenerate a missing key on service startup, exclusive creation keeping
+  an existing key intact, identical operator and broker SID rejected.
+- OpenAPI lint and generated TypeScript declaration consistency passed.
+
+Deployment boundary and next acceptance
+
+The browser test used real DPAPI and LPAC under one disposable test key in
+the operator profile. The configured demo requires a different Windows
+SID and a public service descriptor. No dedicated service account was
+available here. Two-account startup, cross-account key denial, rotation,
+offline recovery and abrupt host-loss cleanup require further evidence.
+The default demo stops at queueing. Start a fresh demo with the service's
+public descriptor to enable validation. The status field is additive. Native client compatibility
+and offline export remain unverified. The next media step requires further
+safety checks and an authorized, byte-exact promotion to private originals.
+
+Review locations
+  services/api/migrations/004_validation_result.sql
+  services/api/local/validation-broker.mjs
+  tools/validation_service.py
+  tools/validation_runtime.py
+  tools/test_validation_queue.py
+  services/api/local/browser-test.mjs
