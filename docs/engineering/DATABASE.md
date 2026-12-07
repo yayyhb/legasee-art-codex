@@ -42,6 +42,12 @@ Capabilities: `view`, `contribute`, `edit`, `share`, `manage_access`, `export`, 
 
 ## Life archive, media and perspective entities
 
+[Migration 009](../../services/api/migrations/009_text_export.sql) adds text export requests, a scoped snapshot of eligible IDs, authority epochs and content digests, and broker-only packaging. The admission record and its outbox event commit together. The broker locks and compares the scope before assembly. The runtime compares it again at delivery, including for empty selections and read-only workspaces. Hidden perspectives contribute no exported title, ID or count. Encrypted package results and outcome events commit atomically.
+
+[Migration 008](../../services/api/migrations/008_memory_read.sql) creates a transient request with the reader identity, resource chain, authorization versions, expiry and public response key. Only scoped functions can issue, claim and consume a request. The broker locks the authorization rows through decryption and stores a JWE bound to the request. The API consumes a response once after a fresh session and database check. Expired requests are purged during polling or admission. Source ciphertext and the ephemeral private response key are unavailable to API database queries. A neutral versioned outbox event records the outcome of the broker operation.
+
+Migration 007 implements the local `memory` and `perspective` subtypes. Every existing archive child retains its archive foreign key. A perspective resource requires a memory parent in the same workspace. The initial perspective reference is checked at commit. Restricted rows require a current controller and visible ancestors. Blocking the perspective hides its attribution, while blocking the memory removes its whole timeline entry. The API can insert the sealed body and read the authorized metadata. Calendar bounds describe a whole year or are both null. [Migration 007](../../services/api/migrations/007_manual_memory.sql)
+
 | Table | Fields | Constraints/indexes |
 | --- | --- | --- |
 | Archive | `resource_id PK/FK Resource`, `title`, `description?`, `primary_person_id? FK Person`, `default_locale enum(de,en)` | Resource parent NULL; title length <= 200; no implicit public slug |

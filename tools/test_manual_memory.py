@@ -1,0 +1,131 @@
+"""WF-04 private self-authored text, synthetic API and database acceptance."""
+from concurrent.futures import ThreadPoolExecutor
+import secrets
+from urllib.parse import quote
+
+
+def verify_read_fences(sql, workspace, actor, archive, memory, perspective):
+    # Create an uncommitted request so the background consumer cannot race
+    # this deterministic test of the worker and delivery boundaries.
+    setup=f"""BEGIN; SET LOCAL search_path=legasee,pg_catalog;
+      SELECT set_config('legasee.issuer',issuer,true),set_config('legasee.subject',subject,true)
+        FROM account WHERE id='{actor}';
+      SELECT set_config('legasee.actor','{actor}',true),set_config('legasee.tenant','{workspace}',true);
+      SET LOCAL ROLE legasee_api;
+      SELECT set_config('fixture.ticket',request_memory_read('{archive}','{memory}','{perspective}',
+        jsonb_build_object('kty','EC','crv','P-256','x',repeat('A',43),'y',repeat('B',43)))::text,true);
+      RESET ROLE;"""
+    restore=f"""UPDATE resource SET state='blocked' WHERE id='{perspective}';
+                UPDATE resource SET state='active' WHERE id='{perspective}';"""
+    claim="SET LOCAL ROLE legasee_validation_broker; SELECT count(*) FROM next_memory_read();"
+    collect="""SET LOCAL ROLE legasee_api;
+               SELECT count(*) FROM collect_memory_read(current_setting('fixture.ticket')::uuid); ROLLBACK;"""
+    assert sql(setup+restore+claim+"RESET ROLE;"+collect).splitlines()[-2:]==["0","0"]
+    expire="UPDATE memory_read_request SET expires_at=clock_timestamp() WHERE id=current_setting('fixture.ticket')::uuid;"
+    assert sql(setup+expire+claim+"RESET ROLE;"+collect).splitlines()[-2:]==["0","0"]
+    finish="""SELECT finish_memory_read(current_setting('fixture.ticket')::uuid,'synthetic-sealed-reply');
+              RESET ROLE;"""
+    assert sql(setup+claim+finish+restore+collect).splitlines()[-1]=="0"
+    assert sql(setup+claim+finish+collect.replace("ROLLBACK;","")+
+               "SELECT count(*) FROM collect_memory_read(current_setting('fixture.ticket')::uuid); ROLLBACK;").splitlines()[-2:]==["1","0"]
+    print("PASS read request denied after block and restore before execution or delivery; single consumption",flush=True)
+
+
+def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_archive, sql, check_memory, missing_read_key):
+    root=f"workspaces/{workspace}/archives/{archive}"
+    create=root+"/memories"
+    timeline=root+"/timeline"
+    text="  Synthetische Schilderung\nmit Absatz und Umlaut ä.  "
+    unknown={"title":"Undated fixture","datePrecision":"unknown","perspective":{"body":text,"language":"de"}}
+    dated={**unknown,"title":"Year fixture","datePrecision":"year","occurredStart":"1984-01-01","occurredEnd":"1984-12-31"}
+    key=secrets.token_urlsafe(24)
+    unknown_row=owner.api(create,unknown,status=201)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        rows=list(pool.map(lambda _:owner.api(create,dated,key,201),range(2)))
+    assert rows[0]==rows[1]
+    row=rows[0]
+    memory=row["id"]
+    perspective=row["perspective"]["id"]
+    assert row["perspective"]=={"id":perspective,"authorAccountId":actor,"claimType":"recollection","language":"de"}
+    assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{memory}' AND event_type='memory.created';")=="1"
+    box=sql(f"SELECT encode(body_box,'hex') FROM legasee.perspective WHERE resource_id='{perspective}';")
+    check_memory(workspace=workspace,archive=archive,memory=memory,perspective=perspective,box=box,body=text)
+    suffix=f"/memories/{memory}/perspectives/{perspective}/body"
+    read=root+suffix
+    assert owner.api(read)=={"body":text}
+    peer.api(read,status=404)
+    owner.api(f"workspaces/{other_workspace}/archives/{archive}"+suffix,status=404)
+    owner.api(read.replace(memory,unknown_row["id"]),status=404)
+    sql(f"UPDATE legasee.perspective SET body_box=set_byte(body_box,397,get_byte(body_box,397)#1) WHERE resource_id='{perspective}';")
+    assert owner.api(read,status=503,lang="de")["code"]=="PROVIDER_UNAVAILABLE"
+    sql(f"UPDATE legasee.perspective SET body_box=decode('{box}','hex') WHERE resource_id='{perspective}';")
+    with missing_read_key():
+        assert owner.api(read,status=503)["code"]=="PROVIDER_UNAVAILABLE"
+    assert owner.api(read)=={"body":text}
+    assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{perspective}' AND event_type='memory.read_failed_v1';")=="2"
+    assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{perspective}' AND event_type='memory.read_sealed_v1';")=="2"
+    verify_read_fences(sql,workspace,actor,archive,memory,perspective)
+    from test_text_export import fetch_export, inspect_zip, verify_text_export
+    verify_text_export(owner,peer,root,f"workspaces/{other_workspace}/archives/{archive}",actor,memory,perspective,sql,text,missing_read_key)
+    assert sql("SELECT has_column_privilege('legasee_api','legasee.perspective','body_box','select');")=="f"
+    owner.api(create,{**dated,"title":"Changed"},key,409)
+    for bad in ({**dated,"occurredEnd":"1985-12-31"},{**unknown,"occurredStart":"1980-01-01"},
+                {**unknown,"datePrecision":"year"},{**unknown,"perspective":{"body":" ","language":"de"}},
+                {**unknown,"perspective":{**unknown["perspective"],"authorAccountId":actor}}):
+        owner.api(create,bad,status=422)
+    page=owner.api(timeline+"?limit=1")
+    assert page["items"]==[row] and page["nextCursor"]
+    cursor="?cursor="+quote(page["nextCursor"])
+    assert owner.api(timeline+cursor)=={"items":[unknown_row],"nextCursor":None}
+    assert unknown_row["occurredStart"] is None and unknown_row["occurredEnd"] is None
+    peer.api(timeline,status=404)
+    peer.api(create,unknown,status=404)
+    owner.api(f"workspaces/{other_workspace}/archives/{archive}/timeline",status=404)
+    peer.api(f"workspaces/{workspace}/archives/{peer_archive}/timeline"+cursor,status=422)
+    owner.api(f"workspaces/{workspace}/archives"+cursor,status=422)
+    other=owner.api("workspaces",{"name":"Other timeline fixture"},status=201)["id"]
+    second=owner.api(f"workspaces/{other}/archives",{"title":"Another timeline"},status=201)["id"]
+    owner.api(f"workspaces/{other}/archives/{second}/timeline"+cursor,status=422)
+    empty_manifest,_=inspect_zip(fetch_export(owner,f"workspaces/{other}/archives/{second}"),"en")
+    assert empty_manifest["entities"]["memories"]["count"]==0 and empty_manifest["entities"]["authors"]["count"]==0
+
+    before=sql("SELECT count(*) FROM legasee.resource;")
+    sql("ALTER TABLE legasee.outbox_event ADD CONSTRAINT fixture_memory_failure CHECK(event_type<>'memory.created') NOT VALID;")
+    owner.api(create,dated,status=500)
+    sql("ALTER TABLE legasee.outbox_event DROP CONSTRAINT fixture_memory_failure;")
+    assert sql("SELECT count(*) FROM legasee.resource;")==before
+    sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{perspective}';")
+    _,hidden_perspective=inspect_zip(fetch_export(owner,root),"en")
+    assert all(b"Year fixture" not in v for v in hidden_perspective.values())
+    owner.api(read,status=404)
+    assert owner.api(timeline)["items"][0]=={**row,"perspective":None}
+    owner.api(create,dated,key,404)
+    owner.api(create,{**dated,"title":"Changed"},key,404)
+    sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{memory}';")
+    assert owner.api(timeline)=={"items":[unknown_row],"nextCursor":None}
+    owner.api(create,dated,key,404)
+    sql(f"UPDATE legasee.workspace SET state='read_only' WHERE id='{workspace}';")
+    _,scoped=inspect_zip(fetch_export(owner,root),"en")
+    assert b"Undated fixture" in scoped["data/memories.json"] and all(b"Year fixture" not in v for v in scoped.values())
+    undated_read=root+f"/memories/{unknown_row['id']}/perspectives/{unknown_row['perspective']['id']}/body"
+    assert owner.api(undated_read)=={"body":text}
+    owner.api(create,unknown,status=403)
+    assert owner.api(timeline)["items"]==[unknown_row]
+    sql(f"UPDATE legasee.workspace SET state='active' WHERE id='{workspace}';")
+    sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{archive}';")
+    fetch_export(owner,root,404)
+    owner.api(undated_read,status=404)
+    owner.api(timeline,status=404)
+    owner.api(create,unknown,status=404)
+    # Bind the real test owner's issuer and subject before assuming the API role.
+    # The undated memory is still active; only its ancestor blocks these rows.
+    check=sql(f"""BEGIN;
+      SELECT set_config('legasee.issuer',issuer,true),set_config('legasee.subject',subject,true) FROM legasee.account WHERE id='{actor}';
+      SELECT set_config('legasee.actor','{actor}',true),set_config('legasee.tenant','{workspace}',true);
+      SET LOCAL ROLE legasee_api;
+      SELECT count(*) FROM legasee.resource WHERE id IN ('{unknown_row["id"]}','{unknown_row["perspective"]["id"]}');
+      SELECT count(*) FROM legasee.memory WHERE resource_id='{unknown_row["id"]}';
+      SELECT count(resource_id) FROM legasee.perspective WHERE memory_id='{unknown_row["id"]}'; ROLLBACK;""")
+    assert check.splitlines()[-3:]==["0","0","0"]
+    sql(f"UPDATE legasee.resource SET state='active' WHERE id='{archive}';")
+    print("PASS encrypted verbatim recollection, attribution, uncertain dates, timeline, scope and atomic replay",flush=True)

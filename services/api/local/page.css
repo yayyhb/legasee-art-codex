@@ -4,7 +4,9 @@ h1, h2 { font-family: Georgia, serif; line-height: 1.15; }
 main > p, nav { margin-block: .5rem; }
 form { display: grid; gap: .75rem; margin-block: 1.5rem; }
 label { display: grid; gap: .25rem; }
-input, select, button { box-sizing: border-box; max-width: 100%; padding: .6rem; font: inherit; }
+input, select, textarea, button { box-sizing: border-box; max-width: 100%; padding: .6rem; font: inherit; }
+#timeline li { margin-block: .6rem; overflow-wrap: anywhere; }
+.recollection { white-space: pre-wrap; }
 button { justify-self: start; color: white; background: #365747; border: 1px solid #365747; border-radius: .25rem; cursor: pointer; }
 a { color: #244e40; }
 :focus-visible { outline: 3px solid #ae4b13; outline-offset: 3px; }

@@ -1,0 +1,63 @@
+WF-04 | Owner read of an attributed recollection | 2026-12-06
+
+Entry gate G0. Local synthetic data. G1 remains open.
+Implementation and automated check operator: Codex.
+Scope: REQ-06, REQ-11, REQ-19, REQ-21, REQ-22 and REQ-23.
+
+The timeline offers an explicit read control for a visible perspective when
+a reader has been configured. The HTTP response contains the original text
+and uses Cache-Control: no-store. The browser renders it as text in the
+language chosen by the author. Closing the text removes it from the page.
+
+Migration 008 works with the version 1 body envelope written by migration
+007. The request names one workspace, archive, memory and perspective.
+PostgreSQL checks the active account and membership, workspace state,
+controller and resource chain. A read-only workspace permits reading.
+The request captures the authorization epochs and resource versions.
+Each API call generates an ephemeral P-256 response key and gives the
+broker the public part through PostgreSQL. The broker rechecks the captured
+authority before using the profile-protected key. It seals the result with
+ECDH-ES and A256GCM and includes the request ID in the protected JWE header.
+Only this API call has the response private key. The stored archive key
+and the original data key stay inside the broker during decryption.
+
+Each ticket expires after ten seconds. Before handing over a response, the
+API introspects the session again, then compares the current authority with
+the captured values and consumes the ticket. The web client server checks
+its own session expiry before sending the body. A neutral versioned outbox
+event records the key operation when the broker prepares its reply.
+
+The default demo supports memory intake and timeline metadata. Start the
+single-profile synthetic demo with --fixture-reader to attach a temporary
+DPAPI reader. The dedicated service command uses read with the verified
+operator configuration in the service profile. Its two-account acceptance
+remains open on this host. Profile recovery, portable export, screen-reader
+and physical-device acceptance remain open.
+
+Verified on the local Windows host
+
+1. python -B tools/run_private_archive.py test completed with exit 0.
+   The browser created a German recollection and opened it by keyboard in
+   English. After switching back to German it opened and closed the text.
+   Owner API readback preserved the synthetic UTF-8 input including its
+   surrounding spaces and line break. A read-only workspace allowed reads.
+2. The API denied a same-workspace peer, a cross-workspace request, the wrong
+   memory parent, a blocked perspective and a blocked archive. Altering the
+   GCM authentication tag or temporarily removing the disposable DPAPI key
+   returned 503. Restoring the original key restored byte-exact readback.
+   The broker recorded two successful and two failed operations in this case.
+3. Database role tests used real admission, claim and collection functions
+   in an isolated transaction. Blocking and restoring the perspective after
+   admission prevented the broker from obtaining source bytes. Blocking and
+   restoring it after preparation prevented collection. Expiry prevented a
+   claim and a successful collection could not be repeated.
+4. Redocly lint passed on packages/contracts/private-archive.yaml. The
+   generated private-archive.d.ts matched openapi-typescript --check.
+5. The initial development run stopped in the existing browser WAV test.
+   The final run used the persistent reader and passed both memory and media
+   checks. The suite verifies fail-closed screening. A successful real scan
+   and the separate Windows-account custody test are still outstanding.
+6. A separate local Edge session exercised the demo --fixture-reader path
+   with ephemeral credentials. It opened a new memory using the keyboard,
+   verified the expanded state, literal markup and original spacing, and
+   confirmed that closing removed all text from the body element.

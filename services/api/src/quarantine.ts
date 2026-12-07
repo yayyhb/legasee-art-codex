@@ -1,32 +1,18 @@
-import { createCipheriv, createHash, createPublicKey, publicEncrypt, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { PoolClient } from 'pg';
 import { config, hidden, invalid, obj, Problem, uuid } from './protocol.js';
 import { archive, emit, once } from './store.js';
+import { seal } from './envelope.js';
 
 export const MAX_BYTES = 1048576;
 const bucket = 'quarantine';
-const wrappingKey = createPublicKey(config('LEGASEE_INTAKE_PUBLIC_KEY'));
-if (wrappingKey.asymmetricKeyType!=='rsa' || wrappingKey.asymmetricKeyDetails?.modulusLength!==3072)
-  throw new Error('Unsupported intake key');
 const storage = new S3Client({
   endpoint:'http://127.0.0.1:'+Number(config('LEGASEE_S3_PORT')), region:'us-east-1', forcePathStyle:true,
   credentials:{accessKeyId:config('LEGASEE_S3_WRITER_ID'),secretAccessKey:config('LEGASEE_S3_WRITER_SECRET')},
   maxAttempts:1
 });
 
-// Version 1 uses a 3072-bit RSA-OAEP/SHA-256 envelope and AES-256-GCM.
-// The write path holds only the public wrapping key. Bind bytes to their destination and purpose.
-function seal(bytes:Buffer, context:string) {
-  const key=randomBytes(32), iv=randomBytes(12);
-  try {
-    const cipher=createCipheriv('aes-256-gcm',key,iv);
-    cipher.setAAD(Buffer.from(context));
-    const ciphertext=Buffer.concat([cipher.update(bytes),cipher.final()]);
-    const wrapped=publicEncrypt({key:wrappingKey,oaepHash:'sha256'},key);
-    return Buffer.concat([Buffer.from([1]),wrapped,iv,cipher.getAuthTag(),ciphertext]);
-  } finally { key.fill(0); }
-}
 type Phase = 'reserved'|'received'|'finalizing'|'quarantined'|'cancelled'|'expired';
 interface Upload {
   id:string; workspace_id:string; archive_id:string; media_id:string; byte_size:number;

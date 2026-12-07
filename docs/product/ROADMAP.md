@@ -1,6 +1,14 @@
 # Roadmap, decisions and release gates
 
+Local WF-11 decision, 2026-12-06. Ship the controller's own text memories as a scoped legasee-portable/1 ZIP. Use a short-lived encrypted handoff and a script-free DE/EN viewer. Refuse an oversized selection in full at the local limit of 256 memories. Full archive export with original media and re-import remain open. [Text export record](../review/m1-text-export.txt)
+
+Local D-11 engineering decision, 2026-12-06. Deliver a self-authored text only after explicit open through the trusted broker. Each read uses a ten-second request, an in-memory response key and a fresh authority check at delivery. Dedicated-account acceptance and key recovery remain open. [Owner read evidence](../review/m1-memory-read.txt)
+
+Local M1 engineering decision, 2026-12-05. Allow self-authored text memories independently of media promotion. Use the existing public wrapping key for the body, server-bound authorship and a restricted timeline. This increment supports year precision and unknown dates. The target-host scanner check still reports 0xC0000022. [WF-04 record](../review/m1-manual-memory.txt)
+
 D-15 local engineering decision, 2026-12-03. Screen new synthetic uploads using a separately pinned ClamAV process with a private signature snapshot. Keep the queue and evidence independent of the format verdict. Acceptance requires a real isolated scan before work can rely on a malware result for private original promotion. Windows library loading and separate-account acceptance remain open. [Screening evidence](../review/m1-malware-screening.txt)
+
+D-15 follow-up, 2026-12-04. Stop the screening service before its next claim when its staged daily signatures expire. Restarting with a refreshed snapshot preserves the retry budget of waiting uploads. [Screening service operation](../engineering/DEPLOYMENT.md#local-malware-screening)
 
 **M0 is complete. G0 passed on 2026-12-02 for local M1 development with synthetic data.** The [M0 decision and evidence record](../review/m0-review.txt) identifies the accountable owner, delegated reviewer, technical decisions and limits. G1–G5 remain NOT PASSED.
 

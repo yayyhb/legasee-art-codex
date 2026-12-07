@@ -1,0 +1,70 @@
+WF-11 | Controller's own text memories | 2026-12-06
+
+Entry gate G0. Local synthetic data. G1 remains open.
+Implementation and automated check operator: Codex.
+Partial coverage of REQ-06, REQ-11, REQ-16, REQ-19, REQ-21 and REQ-23.
+
+The archive controller can explicitly download a ZIP containing their own
+initial text perspectives. Both the memory and its perspective must be
+exportable by that controller within the selected archive. A workspace
+role alone confers no export right. A read-only workspace permits export.
+
+Migration 009 captures account, membership, workspace, archive and content
+versions, authorization epochs and content digests. The selection includes
+only currently eligible perspectives. A hidden perspective contributes no
+title, ID or count. The broker and the delivery API independently compare
+the selection with the admitted snapshot. A change invalidates that
+request, including a block followed by reinstatement. The selected archive
+has its own check even when it contains no eligible text.
+
+The trusted reader opens each authenticated original envelope and passes
+only the selected text and its metadata to the local in-memory ZIP builder.
+The transient database response is a JWE for that request's ephemeral API
+key. The API introspects the session again, checks policy and consumes the
+reply. The browser gateway rechecks the local session before delivery.
+
+The extracted ZIP is readable by anyone who holds it. Its manifest records
+the text-only selection and the general scope exclusion. The package uses
+export-local author, memory and perspective references. The only stored
+attribution for these self-authored texts is the exporting account. The
+viewer labels it accordingly. No personal name is inferred. The JSON
+preserves full UTF-8 text, language, date uncertainty and manual-entry
+provenance with the recording time and SHA-256 of each original text.
+
+Open viewer/index.html after extraction. The linked German and English
+pages work from disk with no script, external assets or service. The ZIP
+includes a schema for its manifest, SHA-256 checksums and instructions in
+both languages. The local upper bound is 256 eligible texts in one archive.
+Larger selections return an error before preparation.
+
+Local checks
+
+* python -B tools/run_private_archive.py test exercised the real browser,
+  OIDC, PostgreSQL, DPAPI, gateway download and scoped key reader.
+  The keyboard-triggered download used a neutral filename. The browser
+  opened both extracted pages offline with JavaScript disabled, checked
+  the title, attribution, approximate year and original language, and
+  observed no external requests.
+* tools/test_text_export.py independently opened the ZIP, verified CRC
+  and SHA-256 metadata, resolved the memory and author references, and
+  compared original synthetic text including whitespace and a line break.
+  Peer access, cross-workspace access, a missing request header, missing
+  key, a corrupt body and a blocked archive all failed without a ZIP. Restrictions also
+  held after revocation and reinstatement before preparation or collection.
+  An expired ticket yielded no package. Admission accepted 256 eligible
+  perspectives and rejected 257. When the first preparation event failed
+  inside its transaction, the same request retried successfully. Exactly
+  one preparation event committed.
+* A separate standard-library fixture built empty and 256-memory ZIPs.
+  The pinned Redocly AJV 2020 validator accepted their embedded manifests
+  and rejected a corrupted digest field. The reader also checked that
+  text containing literal markup remained escaped in the offline HTML.
+* Redocly lint passed on packages/contracts/private-archive.yaml. The
+  generated TypeScript client contract matched openapi-typescript --check.
+
+Outstanding
+
+Full archive export still needs authorized original media, derivatives,
+broader entity relationships and presentation recipes. Multi-volume export,
+re-import, account/key recovery, real two-account custody and manual
+screen-reader/device acceptance remain open. No real family data was used.

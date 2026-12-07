@@ -5,6 +5,8 @@ import { NestFactory } from '@nestjs/core';
 import type { Request, Response, NextFunction } from 'express';
 import { config, obj, Problem } from './protocol.js';
 import { identity } from './identity.js';
+import { createMemory, timeline } from './memories.js';
+import { exportTexts, readRecollection } from './memory-read.js';
 import { archive, createArchive, listArchives, me, newWorkspace, transaction, workspace } from './store.js';
 import { beginComplete, cancel, MAX_BYTES, persist, receive, reserve, uploadStatus } from './quarantine.js';
 
@@ -60,6 +62,27 @@ class PrivateApi {
   async list(@Req() req:Request) {
     const w=String(req.params.w);
     return transaction(await identity(req.headers.authorization),w,(db,actor)=>listArchives(db,actor,w,req.query));
+  }
+  @Post('workspaces/:w/archives/:id/memories')
+  async memory(@Req() req:Request) {
+    const w=String(req.params.w);
+    return transaction(await identity(req.headers.authorization),w,(db,actor)=>
+      createMemory(db,actor,w,String(req.params.id),req.get('Idempotency-Key'),req.body));
+  }
+  @Get('workspaces/:w/archives/:id/timeline')
+  async timeline(@Req() req:Request) {
+    const w=String(req.params.w);
+    return transaction(await identity(req.headers.authorization),w,(db,actor)=>timeline(db,actor,w,String(req.params.id),req.query));
+  }
+  @Get('workspaces/:w/archives/:id/memories/:mid/perspectives/:pid/body')
+  async recollection(@Req() req:Request) {
+    return readRecollection(req.headers.authorization,String(req.params.w),String(req.params.id),
+      String(req.params.mid),String(req.params.pid));
+  }
+  @Get('workspaces/:w/archives/:id/exports/self-authored-text.zip')
+  async textExport(@Req() req:Request,@Res() res:Response) {
+    const zip=await exportTexts(req.headers.authorization,String(req.params.w),String(req.params.id),locale(req));
+    res.attachment('legasee-texts.zip').type('application/zip').send(zip);
   }
   @Post('workspaces/:w/archives/:id/uploads')
   async reserve(@Req() req:Request) {

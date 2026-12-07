@@ -1,0 +1,62 @@
+WF-04 | Self-authored recollection and private timeline | 2026-12-05
+
+Entry gate G0. Local synthetic data only. G1 remains open.
+Implementation and automated check operator: Codex.
+Partial coverage of T-05, T-06, T-11, T-19, T-21 and T-23.
+
+Implemented behavior
+
+An authenticated archive controller can record a title, an approximate year
+or an unknown date, and one recollection in German or English. The verified
+account supplies the author. A memory and its attributed perspective have
+separate access-controlled resource IDs. Title and date bounds are readable
+metadata within the permission-controlled database. The API encrypts the
+verbatim UTF-8 body with a fresh AES-GCM key wrapped by the existing intake
+public key. The authenticated context includes the workspace, archive,
+memory, perspective and body format. The API role can read attribution
+metadata. It has no read grant on the encrypted body column.
+
+Both resource records, their subtypes, the request key and the neutral
+outbox event commit together. The timeline returns authorized entries in
+year order with unknown dates last. A blocked perspective hides its
+attribution. A blocked memory hides its entire entry. Pending requests
+recheck the archive scope, and retries recheck both result resources before
+returning a previous result or reporting a request conflict.
+
+Verified on Windows with generated fixtures
+
+1. python -B tools/run_private_archive.py test completed successfully.
+   The runner compiled the service and exercised browser, API, real OIDC,
+   PostgreSQL row-level security, private object storage and validation.
+   The memory browser test filled German controls, switched languages with
+   an unsaved draft, saved using the keyboard, and found the title, year
+   and self-attribution in both languages.
+2. The independent synthetic fixture decrypted the body byte-for-byte,
+   including line breaks, leading/trailing spaces and a non-ASCII letter.
+   Changing the authenticated context failed. The API rejected a forged
+   author, invalid year bounds and blank text. Parallel identical requests
+   produced a single event. An outbox failure rolled back both resources.
+3. API tests covered cursor scope, undated entries, same-workspace peer and
+   cross-workspace denial, a read-only workspace and ancestor masking. Both
+   identical and modified retries returned 404 after a perspective block.
+   The runtime database role could not select the blocked archive's child
+   rows or read the body column. See tools/test_manual_memory.py.
+4. A separate disposable PostgreSQL 18.7 cluster ran migrations 001-006.
+   After seeding archive, person and media resources, migration 007 preserved
+   their IDs, kinds, parents, versions and intake epochs. Foreign keys
+   rejected a person under media, media under a person and a perspective
+   under an archive. The test stopped the cluster after verification.
+5. Redocly lint passed on packages/contracts/private-archive.yaml. Generated
+   types matched the checked-in definition with openapi-typescript --check.
+
+Outstanding
+
+Full-text delivery to an authorized owner needs a key-service read path
+that rechecks access at delivery. Only the test supervisor read synthetic
+text back in this run. Multiple contributors, revisions, search, filters,
+portable export and screen-reader/device acceptance remain open.
+
+The independent scanner check (python -B tools/local_malware_scan.py
+--check-host) returned exit 1 with Windows loader status 0xC0000022.
+Media promotion and owner playback remain open. Testing key custody across
+two distinct Windows accounts still requires a separate service account.

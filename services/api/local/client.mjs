@@ -38,6 +38,19 @@ function page(lang,s) {
   <label>${lang==='de'?'Synthetische Datei (bis 1 MiB)':'Synthetic file (up to 1 MiB)'} <input name="file" type="file" required></label>
   <button>${lang==='de'?'In Quarantäne hochladen':'Upload to quarantine'}</button></form>
   <button type="button" id="check-upload" disabled>${lang==='de'?'Letzten Upload prüfen':'Check last upload'}</button>
+  <section aria-labelledby="memory-heading"><h2 id="memory-heading">${lang==='de'?'Erinnerung festhalten':'Write a memory'}</h2>
+  <form id="new-memory"><label>${lang==='de'?'Archiv für die Erinnerung':'Archive for this memory'} <select name="memoryArchive" required></select></label>
+  <label>${lang==='de'?'Titel der Erinnerung':'Memory title'} <input name="memoryTitle" maxlength="200" required></label>
+  <label>${lang==='de'?'Ungefähres Jahr (optional)':'Approximate year (optional)'} <input name="year" type="number" min="1" max="9999" step="1"></label>
+  <label>${lang==='de'?'Meine Schilderung':'My recollection'} <textarea name="recollection" rows="4" maxlength="2000" required aria-describedby="memory-note"></textarea></label>
+  <label>${lang==='de'?'Sprache der Schilderung':'Language of recollection'} <select name="bodyLanguage"><option value="de"${lang==='de'?' selected':''}>Deutsch</option><option value="en"${lang==='en'?' selected':''}>English</option></select></label>
+  <p id="memory-note">${lang==='de'?'Dein Text wird verschlüsselt gespeichert. In der Zeitleiste siehst du Titel, Jahr und Urheberschaft.':'Your text is stored encrypted. The timeline shows the title, year and authorship.'}</p>
+  <button>${lang==='de'?'Erinnerung speichern':'Save memory'}</button></form></section>
+  <section aria-labelledby="timeline-heading"><h2 id="timeline-heading">${lang==='de'?'Zeitleiste':'Timeline'}</h2>
+  <p id="timeline-empty" hidden>${lang==='de'?'Noch keine Erinnerungen in diesem Archiv.':'No memories in this archive yet.'}</p>
+  <ol id="timeline" data-reader="${process.env.LEGASEE_MEMORY_READ==='1'?'on':'off'}"></ol><button id="more-memories" type="button" hidden>${lang==='de'?'Weitere Erinnerungen laden':'Load more memories'}</button></section>
+  ${process.env.LEGASEE_MEMORY_READ==='1'?`<p id="export-note">${lang==='de'?'Die ZIP-Datei enthält deine eigenen Texterinnerungen aus dem gewählten Archiv. Wer die Datei hat, kann die Texte offline lesen.':'The ZIP contains your own text memories from the selected archive. Anyone with the file can read the texts offline.'}</p>
+  <button type="button" id="export-texts" aria-describedby="export-note" disabled>${lang==='de'?'Eigene Texte als ZIP herunterladen':'Download my texts as ZIP'}</button>`:''}
   <p role="status" id="status"></p><form method="post" action="/client/logout">
   <input type="hidden" name="csrf" value="${s.csrf}"><button>${logout}</button></form><script src="/client/page.js" defer></script>`
   : `<p><a href="/client/login?lang=${lang}">${login}</a></p>`}</main></html>`;
@@ -48,7 +61,7 @@ async function body(req,limit=8192,binary=false) {
   const data=Buffer.concat(chunks,bytes);
   return binary?data:data.toString('utf8');
 }
-const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36}(?:\/uploads)?)?|\/uploads\/[a-f0-9-]{36}(?:\/parts\/1|\/complete)?)?)?)$/;
+const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36}(?:\/(?:uploads|memories(?:\/[a-f0-9-]{36}\/perspectives\/[a-f0-9-]{36}\/body)?|timeline|exports\/self-authored-text\.zip))?)?|\/uploads\/[a-f0-9-]{36}(?:\/parts\/1|\/complete)?)?)?)$/;
 http.createServer(async(req,res)=>{
   const lang = req.headers['accept-language']?.startsWith('en')?'en':'de';
   const fail=(n)=>{res.statusCode=n; res.end(lang==='de'?'Anfrage nicht verfügbar':'Request unavailable');};
@@ -102,6 +115,8 @@ http.createServer(async(req,res)=>{
     const upstream=path.slice('/client/api'.length);
     if(!path.startsWith('/client/api/') || !paths.test(upstream) || !['GET','POST','PUT','DELETE'].includes(req.method)) return fail(404);
     const headers={Authorization:'Bearer '+s.tokens.access_token,'Accept-Language':lang};
+    const textExport=upstream.endsWith('/exports/self-authored-text.zip');
+    if(textExport && (req.method!=='GET' || req.headers['x-csrf-token']!==s.csrf)) return fail(403);
     let data;
     if(req.method!=='GET'){
       if(req.headers['x-csrf-token']!==s.csrf) return fail(403);
@@ -112,12 +127,19 @@ http.createServer(async(req,res)=>{
         if(length>1048576) return fail(413);
         headers['Content-Type']='application/octet-stream';data=await body(req,length,true);
       } else if(req.method==='POST') {
-        headers['Idempotency-Key']=req.headers['idempotency-key']??''; headers['Content-Type']='application/json'; data=await body(req);
+        headers['Idempotency-Key']=req.headers['idempotency-key']??''; headers['Content-Type']='application/json';
+        data=await body(req,upstream.endsWith('/memories')?32768:8192);
       }
     }
-    const r=await fetch(api+upstream+url.search,{method:req.method,headers,body:data,redirect:'error',signal:AbortSignal.timeout(8000)});
-    for(const k of ['content-type','content-language','etag','location']) if(r.headers.has(k)) res.setHeader(k,r.headers.get(k));
-    res.statusCode=r.status;res.end(Buffer.from(await r.arrayBuffer()));
+    const timeout=textExport?50000:upstream.endsWith('/body')?16000:8000;
+    const r=await fetch(api+upstream+url.search,{method:req.method,headers,body:data,redirect:'error',signal:AbortSignal.timeout(timeout)});
+    const responseBody=Buffer.from(await r.arrayBuffer());
+    if((textExport || upstream.endsWith('/body')) && (sessions.get(id)!==s || s.until<=Date.now())) {
+      responseBody.fill(0);
+      return fail(401);
+    }
+    for(const k of ['content-type','content-language','content-disposition','etag','location']) if(r.headers.has(k)) res.setHeader(k,r.headers.get(k));
+    res.statusCode=r.status;res.end(responseBody);
   } catch (e) {
     // Keep diagnostics to library error codes. Messages can contain private URLs or tokens.
     const code=typeof e.code==='string' && /^(?:OAUTH|ERR)_[A-Z_]{1,60}$/.test(e.code)?e.code:'REQUEST_FAILED';

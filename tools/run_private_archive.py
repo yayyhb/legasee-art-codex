@@ -1,6 +1,6 @@
 """Windows x64: run the disposable private archive and quarantine test or demo."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import getpass
 import json
 import os
@@ -82,8 +82,11 @@ def realm(issuer, client_origin, api_secret, client_secret, users):
                      "access.token.claim":"true","id.token.claim":"false","introspection.token.claim":"true"}}]}]}
 
 
-def run(mode, broker_identity=None):
-    from validation_service import KEY_NAME, acl, current_sid, fixture_consumer, invoke, private_directory, separate_profiles
+def run(mode, broker_identity=None, fixture_reader=False):
+    from validation_service import (KEY_NAME, acl, current_sid, fixture_consumer, memory_reader,
+                                    invoke, private_directory, separate_profiles)
+    if fixture_reader and (mode!="demo" or broker_identity):
+        raise ValueError("--fixture-reader is for a disposable demo without a dedicated identity")
     identity = None
     if mode == "custody-test" and not broker_identity:
         raise ValueError("custody-test requires --broker-identity from the dedicated Windows account")
@@ -178,7 +181,11 @@ def run(mode, broker_identity=None):
         def storage_fixture(action,**fields):
             return subprocess.run([node,API/"local/quarantine-fixture.mjs"],input=json.dumps(
                 {"action":action,"port":s3p,**fields}),text=True,stdout=subprocess.PIPE,check=True,timeout=30).stdout
-        if mode == "custody-fixture":
+        if fixture_reader:
+            storage_fixture("bucket",admin=admin)
+            read_key=work/"reader-fixture.dpapi"
+            keys={"publicKey":invoke(node,"init",keyFile=str(read_key))}
+        elif mode == "custody-fixture":
             storage_fixture("bucket",admin=admin)
             key_dir = work/"custody/fixture-key"
             key_dir.mkdir(parents=True)
@@ -192,7 +199,7 @@ def run(mode, broker_identity=None):
             keys=json.loads(storage_fixture("init",admin=admin))
             if mode=="demo":
                 del keys["privateKey"]
-        if mode != "demo" or identity:
+        if mode != "demo" or identity or fixture_reader:
             worker_pw=secrets.token_urlsafe(32)
             sql(f"CREATE ROLE legasee_worker LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE "
                 f"IN ROLE legasee_validation_broker PASSWORD '{worker_pw}';")
@@ -204,8 +211,27 @@ def run(mode, broker_identity=None):
                 acl(work,"/grant:r",f"*{service_sid}:(X)")
                 acl(config_path,"/grant:r",f"*{service_sid}:(R)")
                 print(f'Schlüsseldienst / Key service: validation_service.py serve "{config_path}" --operator-sid {sid}',flush=True)
+            if mode in ("test","screening-test"):
+                read_key=work/"reader-fixture.dpapi"
+                if invoke(node,"init",keyFile=str(read_key),fixturePem=keys["privateKey"])!=keys["publicKey"]:
+                    raise RuntimeError("Reader fixture identity mismatch")
+            if fixture_reader or mode in ("test","screening-test"):
+                stack.enter_context(memory_reader(node,broker_config,read_key))
         def check_stored(**fields):
             assert storage_fixture("verify",privateKey=keys["privateKey"],reader=reader,writer=writer,**fields)=="verified"
+        def check_memory(**fields):
+            assert storage_fixture("verify-memory",privateKey=keys["privateKey"],**fields)=="verified"
+        @contextmanager
+        def missing_read_key():
+            # Only the standard synthetic acceptance path owns this disposable key.
+            if mode not in ("test","screening-test") or read_key!=work/"reader-fixture.dpapi":
+                raise RuntimeError("Expected disposable reader key")
+            offline=read_key.with_suffix(".offline")
+            read_key.rename(offline)
+            try:
+                yield
+            finally:
+                offline.rename(read_key)
         print("Starting disposable archive with PostgreSQL, private SeaweedFS and Keycloak on loopback ...",flush=True)
         kc_proc=launch([str(kc/"bin/kc.bat"),"start-dev","--db=dev-mem","--cache=local","--import-realm",
              "--http-host=127.0.0.1",f"--http-port={idp}",f"--hostname=http://127.0.0.1:{idp}",
@@ -213,7 +239,8 @@ def run(mode, broker_identity=None):
                                       "KC_BOOTSTRAP_ADMIN_PASSWORD":secrets.token_urlsafe(32)})
         wait_http(issuer+"/.well-known/openid-configuration",kc_proc,200,180)
         fixture.unlink()
-        common={"LEGASEE_ISSUER":issuer,"LEGASEE_API_PORT":str(apip)}
+        read_enabled=fixture_reader or mode in ("test","screening-test") or (mode=="demo" and identity is not None)
+        common={"LEGASEE_ISSUER":issuer,"LEGASEE_API_PORT":str(apip),"LEGASEE_MEMORY_READ":"1" if read_enabled else "0"}
         server=launch([node,API/"dist/main.js"],{**common,"LEGASEE_DB_PORT":str(dbp),"LEGASEE_DB_PASSWORD":runtime_pw,
                       "LEGASEE_INTAKE_PUBLIC_KEY":keys["publicKey"],"LEGASEE_S3_PORT":str(s3p),
                       "LEGASEE_S3_WRITER_ID":writer["accessKeyId"],"LEGASEE_S3_WRITER_SECRET":writer["secretAccessKey"],
@@ -241,15 +268,17 @@ def run(mode, broker_identity=None):
         else:
             from test_private_archive import verify
             verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,
-                   fixture_consumer(work,node,keys,broker_config), require_scan=mode=="screening-test")
+                   fixture_consumer(work,node,keys,broker_config), check_memory, missing_read_key,
+                   work=work,require_scan=mode=="screening-test")
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode",choices=["test","demo","custody-test","custody-fixture","screening-test"])
     parser.add_argument("--broker-identity",type=Path,help="Public identity.json from the dedicated validation service profile")
+    parser.add_argument("--fixture-reader",action="store_true",help="Run a disposable one-profile text reader in the synthetic demo")
     try:
         args=parser.parse_args()
-        run(args.mode,args.broker_identity)
+        run(args.mode,args.broker_identity,args.fixture_reader)
     except KeyboardInterrupt:
         print("Local session closed.")

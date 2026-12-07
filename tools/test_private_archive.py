@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import secrets
+import sys
 import subprocess
 from pathlib import Path
 from urllib import error, parse, request
@@ -39,11 +40,14 @@ class Browser:
         return json.loads(text)
 
 
-def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer,*,require_scan=False):
+def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer,check_memory,missing_read_key,*,work,require_scan=False):
     a,b=Browser(origin),Browser(origin)
     script=Path(__file__).resolve().parents[1]/"services/api/local/browser-test.mjs"
     with consumer as validate_one:
-        result=subprocess.run([node,script],input=json.dumps({"origin":origin,"issuer":issuer,"users":users}),
+        export_dir=work/"browser-text-export"
+        export_dir.mkdir()
+        result=subprocess.run([node,script],input=json.dumps({"origin":origin,"issuer":issuer,"users":users,
+                              "exportDir":str(export_dir),"python":sys.executable}),
                               stdout=subprocess.PIPE,text=True,timeout=140)
     if result.returncode:
         raise RuntimeError("Browser acceptance failed")
@@ -95,6 +99,8 @@ def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer
     assert own["person"]["lifeStatus"]=="unknown"
     assert a.api(path)["items"]==[archive] and b.api(path)["items"]==[own]
     print("PASS cross-workspace masking and same-workspace owner without object access",flush=True)
+    from test_manual_memory import verify_memory
+    verify_memory(a,b,w,wb,aid,archive["id"],own["id"],sql,check_memory,missing_read_key)
     from test_quarantine import verify_upload
     scan_verified=verify_upload(a,b,w,wb,aid,archive["id"],own["id"],sql,check_stored,expire_uploads,validate_one,
                                 require_scan=require_scan)

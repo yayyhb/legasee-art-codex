@@ -1,12 +1,14 @@
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // Credentials enter and the two synthetic sessions leave only through anonymous pipes.
 // Never print a Playwright trace: its URLs may contain a one-time authorization code.
 let input='';
 for await (const chunk of process.stdin) input+=chunk;
-const {origin,issuer,users,custody,workspaceLabel='UI fixture'}=JSON.parse(input);
+const {origin,issuer,users,custody,exportDir,python,workspaceLabel='UI fixture'}=JSON.parse(input);
 const archiveLabel=custody?workspaceLabel+' archive':'UI archive';
 const allowed=new Set([origin,new URL(issuer).origin]);
 const executable=[path.join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe'),
@@ -82,10 +84,60 @@ try {
         await waitForVerdict(page,'Letzten Upload prüfen','WAV-Struktur bestätigt');
       }
       if(!custody){
+        step='German memory draft and language switch';
+        await page.getByLabel('Archiv für die Erinnerung').selectOption({label:archiveLabel});
+        await page.getByLabel('Titel der Erinnerung').fill('Sommer <1984>');
+        await page.getByLabel('Ungefähres Jahr (optional)').fill('1984');
+        await page.getByLabel('Meine Schilderung').fill('Ein synthetischer Text.');
         await page.getByRole('textbox',{name:'Archivtitel'}).fill('Unsaved fixture');
         await page.getByRole('link',{name:'English',exact:true}).click();
         await page.getByRole('heading',{name:'My archives'}).waitFor();
         if(await page.getByRole('textbox',{name:'Archive title'}).inputValue()!=='Unsaved fixture') throw new Error();
+        if(await page.getByLabel('My recollection').inputValue()!=='Ein synthetischer Text.' ||
+           await page.getByLabel('Language of recollection').inputValue()!=='de') throw new Error();
+        step='English keyboard memory submission and timeline';
+        await page.getByRole('button',{name:'Save memory'}).focus();
+        await page.keyboard.press('Enter');
+        await page.getByRole('status').filter({hasText:'Memory saved.'}).waitFor();
+        await page.getByRole('region',{name:'Timeline'}).getByRole('listitem').filter({hasText:'Sommer <1984> · around 1984 · By me'}).waitFor();
+        step='English explicit keyboard read';
+        const open=page.getByRole('button',{name:'Read recollection · Sommer <1984>'});
+        if(await open.getAttribute('aria-expanded')!=='false' ||
+           (await page.locator('#timeline').textContent()).includes('Ein synthetischer Text.')) throw new Error();
+        await open.focus();
+        await page.keyboard.press('Enter');
+        await page.locator('#timeline p[lang="de"]').filter({hasText:'Ein synthetischer Text.'}).waitFor();
+        const close=page.getByRole('button',{name:'Close recollection · Sommer <1984>'});
+        if(await close.getAttribute('aria-expanded')!=='true') throw new Error();
+        await page.getByRole('link',{name:'Deutsch',exact:true}).click();
+        await page.getByRole('region',{name:'Zeitleiste'}).getByRole('listitem').filter({hasText:'etwa 1984 · Von mir'}).waitFor();
+        step='German reopen and close';
+        const germanOpen=page.getByRole('button',{name:'Schilderung lesen · Sommer <1984>'});
+        await germanOpen.press('Enter');
+        await page.getByRole('button',{name:'Schilderung schließen · Sommer <1984>'}).press('Enter');
+        if(await page.locator('#timeline').textContent().then(t=>t.includes('Ein synthetischer Text.'))) throw new Error();
+        step='German ZIP download and disconnected viewer';
+        const [download]=await Promise.all([page.waitForEvent('download'),
+          page.getByRole('button',{name:'Eigene Texte als ZIP herunterladen'}).press('Enter')]);
+        if(download.suggestedFilename()!=='legasee-texts.zip') throw new Error();
+        await download.saveAs(path.join(exportDir,'browser.zip'));
+        const verifier=fileURLToPath(new URL('../../../tools/test_text_export.py',import.meta.url));
+        execFileSync(python,['-I','-B',verifier,exportDir],{stdio:'ignore',timeout:15000});
+        const offline=await browser.newContext({offline:true,javaScriptEnabled:false});
+        try {
+          const viewer=await offline.newPage();
+          let remote=false;
+          viewer.on('request',req=>{if(!req.url().startsWith('file:')) remote=true;});
+          await viewer.goto(pathToFileURL(path.join(exportDir,'index.html')).href);
+          await viewer.getByRole('heading',{name:'Sommer <1984>',exact:true}).waitFor();
+          await viewer.getByText('Ein synthetischer Text.',{exact:true}).waitFor();
+          await viewer.getByText(/Ungefähres Jahr 1984.*Vom exportierenden Konto verfasst/).waitFor();
+          await viewer.getByRole('link',{name:'English'}).press('Enter');
+          await viewer.getByText(/Approximate year 1984.*Written by the exporting account/).waitFor();
+          if(remote || await viewer.locator('.body').getAttribute('lang')!=='de') throw new Error();
+        } finally {await offline.close();}
+        await page.getByRole('link',{name:'English',exact:true}).click();
+        await page.getByRole('heading',{name:'Timeline'}).waitFor();
         await page.getByLabel('Synthetic file (up to 1 MiB)').setInputFiles({
           name:'second.txt',mimeType:'text/plain',buffer:Buffer.from('second fixture')});
         await page.getByRole('button',{name:'Upload to quarantine'}).press('Enter');

@@ -38,6 +38,8 @@ Deletion requests, disputed rights or recipient safety cases can block release. 
 
 ## Portable archive format — proposed `legasee-portable/1`
 
+The implemented local `self_authored_texts` selection packages memories, perspectives, author references and manual-entry provenance. The two linked HTML pages can be opened from disk. [Manifest schema for the local text selection](../../packages/contracts/portable-text-manifest-v1.schema.json) and [implementation evidence](../review/m1-text-export.txt). This is the first local v1 profile. Its fixed file set and schema describe this selection. Future profiles and incompatible versions require explicit handling by readers.
+
 Full export means a complete, intelligible copy of everything the requester is currently authorized to export: originals, available derivatives, temporal uncertainty, people/relationships, memories/perspectives, provenance, source/license information, presentation recipes and human-readable presentation. Exclude credentials, internal death evidence, other users' private data and inaccessible capsule payloads. Keep a machine-readable list of exclusions with generic reasons; never disclose hidden names/IDs to unauthorized recipients. A legitimate content-level archive export is distinct from a statutory personal-data portability response, whose legal scope must be assessed separately.
 
 ```text
@@ -94,7 +96,7 @@ Server-side export storage is encrypted and expires under D-07. The extracted ar
 
 For a synthetic archive containing uncertain dates, three perspectives, relationships, captions, an unsupported-original format and exclusions: export, verify hashes, disconnect network, open the viewer, inspect attribution and media, and re-import structured data into an empty isolated workspace. Compare original hashes, entity graph, uncertainty and provenance. Imported permissions default restricted; never automatically recreate live email invitations, public publications, successor activation or capsule releases. Preserve those configurations as historical data requiring explicit reconfirmation.
 
-Publish a versioned JSON Schema and small independent reader example during implementation. This package supplies the design, not a finished reader. Migration tools must keep older exports readable; contract tests exercise schema v1 as the baseline. If a proprietary source cannot be previewed, preserve its original plus a clear explanation and available derivative.
+The local text selection includes a versioned JSON Schema, offline HTML and an independent ZIP verifier. Other content types still require export and reader implementations. Migration tools must keep older exports readable; contract tests exercise schema v1 as the baseline. If a proprietary source cannot be previewed, preserve its original plus a clear explanation and available derivative.
 
 ## Preservation operations and economic boundaries
 

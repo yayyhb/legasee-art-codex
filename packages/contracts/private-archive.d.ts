@@ -97,6 +97,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/archives/{archiveId}/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a private memory and its first self-authored recollection */
+        post: operations["createManualMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/archives/{archiveId}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Page through authorized memories in approximate year order, undated entries last */
+        get: operations["listMemoryTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/archives/{archiveId}/memories/{memoryId}/perspectives/{perspectiveId}/body": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+                memoryId: components["schemas"]["Id"];
+                perspectiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read the verbatim text of an authorized self-authored perspective */
+        get: operations["readRecollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/archives/{archiveId}/exports/self-authored-text.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a legasee-portable/1 ZIP of currently exportable self-authored texts
+         * @description The local selection permits up to 256 memories. An empty authorized archive produces an empty package. The default offline viewer follows Accept-Language and includes the other language.
+         */
+        get: operations["downloadSelfAuthoredTexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/archives/{archiveId}/uploads": {
         parameters: {
             query?: never;
@@ -188,6 +273,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ManualMemoryInput: {
+            title: components["schemas"]["Label"];
+            /** @enum {string} */
+            datePrecision: "unknown" | "year";
+            occurredStart?: components["schemas"]["DateRangeBound"];
+            occurredEnd?: components["schemas"]["DateRangeBound"];
+            perspective: {
+                /** @description Nonblank verbatim plain text */
+                body: string;
+                /** @enum {string} */
+                language: "de" | "en";
+            };
+        } & ({
+            /** @constant */
+            datePrecision: "unknown";
+            occurredStart?: null;
+            occurredEnd?: null;
+        } | {
+            /** @constant */
+            datePrecision: "year";
+            /** Format: date */
+            occurredStart: string;
+            /** Format: date */
+            occurredEnd: string;
+        });
+        MemorySummary: {
+            id: components["schemas"]["Id"];
+            workspaceId: components["schemas"]["Id"];
+            archiveId: components["schemas"]["Id"];
+            title: components["schemas"]["Label"];
+            /** @enum {string} */
+            datePrecision: "unknown" | "year";
+            occurredStart: components["schemas"]["DateRangeBound"];
+            occurredEnd: components["schemas"]["DateRangeBound"];
+            perspective: {
+                id: components["schemas"]["Id"];
+                authorAccountId: components["schemas"]["Id"];
+                /** @enum {string} */
+                language: "de" | "en";
+                /** @constant */
+                claimType: "recollection";
+            } | null;
+        };
         Digest: string;
         Upload: {
             id: components["schemas"]["Id"];
@@ -463,6 +591,133 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createManualMemory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Encode at least 16 random bytes, e.g. as an unpadded base64url value or a UUID. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualMemoryInput"];
+            };
+        };
+        responses: {
+            /** @description Created memory summary or currently authorized idempotent replay */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemorySummary"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMemoryTimeline: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized summaries with ID as the tie-breaker within each year */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MemorySummary"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    readRecollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+                memoryId: components["schemas"]["Id"];
+                perspectiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private text after a fresh delivery check */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    downloadSelfAuthoredTexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A complete, unencrypted ZIP for the selected text scope after a fresh authorization check */
+            200: {
+                headers: {
+                    /** @description Attachment with a neutral filename */
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: legasee.art local private archive
-  version: 0.2.0
-  description: Local synthetic accounts, private archives and bounded quarantine intake.
+  version: 0.5.0
+  description: Local synthetic accounts, private archives, bounded quarantine intake and self-authored text memories.
   license:
     name: No license granted (see package terms)
     url: ../../README.md
@@ -118,6 +118,93 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Archive' } } }
         '404': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/archives/{archiveId}/memories:
+    parameters:
+      - { $ref: '#/components/parameters/WorkspaceId' }
+      - { name: archiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      operationId: createManualMemory
+      summary: Create a private memory and its first self-authored recollection
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ManualMemoryInput' } } }
+      responses:
+        '201':
+          description: Created memory summary or currently authorized idempotent replay
+          content: { application/json: { schema: { $ref: '#/components/schemas/MemorySummary' } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/archives/{archiveId}/timeline:
+    parameters:
+      - { $ref: '#/components/parameters/WorkspaceId' }
+      - { name: archiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      operationId: listMemoryTimeline
+      summary: Page through authorized memories in approximate year order, undated entries last
+      parameters:
+        - { name: cursor, in: query, schema: { type: string, maxLength: 300 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        '200':
+          description: Authorized summaries with ID as the tie-breaker within each year
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MemorySummary' } }
+                  nextCursor: { type: [string, 'null'] }
+        '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/archives/{archiveId}/memories/{memoryId}/perspectives/{perspectiveId}/body:
+    parameters:
+      - { $ref: '#/components/parameters/WorkspaceId' }
+      - { name: archiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      - { name: memoryId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      - { name: perspectiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      operationId: readRecollection
+      summary: Read the verbatim text of an authorized self-authored perspective
+      responses:
+        '200':
+          description: Private text after a fresh delivery check
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [body]
+                properties:
+                  body: { type: string, minLength: 1, maxLength: 2000 }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/archives/{archiveId}/exports/self-authored-text.zip:
+    parameters:
+      - { $ref: '#/components/parameters/WorkspaceId' }
+      - { name: archiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      operationId: downloadSelfAuthoredTexts
+      summary: Download a legasee-portable/1 ZIP of currently exportable self-authored texts
+      description: The local selection permits up to 256 memories. An empty authorized archive produces an empty package. The default offline viewer follows Accept-Language and includes the other language.
+      responses:
+        '200':
+          description: A complete, unencrypted ZIP for the selected text scope after a fresh authorization check
+          headers:
+            Content-Disposition: { schema: { type: string }, description: Attachment with a neutral filename }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/zip: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
   /workspaces/{workspaceId}/archives/{archiveId}/uploads:
     parameters:
       - { $ref: '#/components/parameters/WorkspaceId' }
@@ -226,6 +313,50 @@ components:
               title: { type: string }
               requestId: { $ref: '#/components/schemas/Id' }
   schemas:
+    ManualMemoryInput:
+      type: object
+      additionalProperties: false
+      required: [title, datePrecision, perspective]
+      properties:
+        title: { $ref: '#/components/schemas/Label' }
+        datePrecision: { type: string, enum: [unknown, year] }
+        occurredStart: { $ref: '#/components/schemas/DateRangeBound' }
+        occurredEnd: { $ref: '#/components/schemas/DateRangeBound' }
+        perspective:
+          type: object
+          additionalProperties: false
+          required: [body, language]
+          properties:
+            body: { type: string, minLength: 1, maxLength: 2000, description: Nonblank verbatim plain text }
+            language: { type: string, enum: [de, en] }
+      oneOf:
+        - required: [datePrecision]
+          properties: { datePrecision: { const: unknown }, occurredStart: { type: 'null' }, occurredEnd: { type: 'null' } }
+        - description: First and last calendar date of the same year, 0001 through 9999
+          required: [datePrecision, occurredStart, occurredEnd]
+          properties:
+            datePrecision: { const: year }
+            occurredStart: { type: string, format: date, pattern: '^[0-9]{4}-01-01$' }
+            occurredEnd: { type: string, format: date, pattern: '^[0-9]{4}-12-31$' }
+    MemorySummary:
+      type: object
+      required: [id, workspaceId, archiveId, title, datePrecision, occurredStart, occurredEnd, perspective]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        workspaceId: { $ref: '#/components/schemas/Id' }
+        archiveId: { $ref: '#/components/schemas/Id' }
+        title: { $ref: '#/components/schemas/Label' }
+        datePrecision: { type: string, enum: [unknown, year] }
+        occurredStart: { $ref: '#/components/schemas/DateRangeBound' }
+        occurredEnd: { $ref: '#/components/schemas/DateRangeBound' }
+        perspective:
+          type: [object, 'null']
+          required: [id, authorAccountId, language, claimType]
+          properties:
+            id: { $ref: '#/components/schemas/Id' }
+            authorAccountId: { $ref: '#/components/schemas/Id' }
+            language: { type: string, enum: [de, en] }
+            claimType: { type: string, const: recollection }
     Digest: { type: string, pattern: '^[0-9a-f]{64}$' }
     Upload:
       type: object

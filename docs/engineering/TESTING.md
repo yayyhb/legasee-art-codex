@@ -1,6 +1,12 @@
 # Test strategy and acceptance evidence
 
-The local screening checks exercise T-03 and T-23. The standard test checks queue integrity, record parsing and scope changes. The additional `screening-test` requires a real positive-path scanner receipt under Windows isolation. Database fixtures can exercise the result transaction independently. [Screening evidence and host acceptance](../review/m1-malware-screening.txt)
+The [text export fixture](../../tools/test_text_export.py) independently reads ZIP entries, verifies their SHA-256 values and checks scope, entity references, provenance and exact text. The browser test opens both downloaded offline pages with networking and JavaScript disabled. [WF-11 execution record](../review/m1-text-export.txt)
+
+The same fixture exercises owner full-text delivery, a wrong resource chain, an invalid authentication tag, a missing disposable key, and revocation followed by reinstatement before execution or delivery. Browser coverage includes explicitly opening and closing text. [Owner read evidence](../review/m1-memory-read.txt)
+
+The [manual memory fixture](../../tools/test_manual_memory.py) exercises WF-04 in the standard archive test, including competing retries, transaction rollback, private timeline pagination, rejection of a client-supplied author and independent decryption of the synthetic text. The browser test uses both UI languages and keyboard submission. [WF-04 execution record](../review/m1-manual-memory.txt)
+
+The local screening checks exercise T-03 and T-23. The standard test covers queue integrity, record parsing and scope changes, including revocation while the scanner is running. A controlled clock tests signature expiry between two polls and records how many times the broker was invoked. The additional `screening-test` requires a real positive-path scanner receipt under Windows isolation. Database fixtures can exercise the result transaction independently. [Screening evidence and host acceptance](../review/m1-malware-screening.txt)
 
 The catalog defines full acceptance. The [WF-01 evidence record](../review/m1-private-archive.txt) identifies the T-01/02/11/19/21/23 cases exercised against the local application. The [WF-02 intake record](../review/m1-quarantine.txt) covers the local T-03 quarantine subset and its access, language and retry checks. The package checker validates packaging separately.
 

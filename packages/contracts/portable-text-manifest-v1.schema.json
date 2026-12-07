@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "legasee-portable/1 self-authored text selection",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "schemaVersion",
+    "exportId",
+    "createdAt",
+    "scope",
+    "locale",
+    "timezones",
+    "entities",
+    "files",
+    "relationships",
+    "omissions",
+    "viewer",
+    "producer",
+    "integrity"
+  ],
+  "properties": {
+    "format": {
+      "const": "legasee-portable"
+    },
+    "schemaVersion": {
+      "const": "1"
+    },
+    "exportId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "archiveId",
+        "label",
+        "selection"
+      ],
+      "properties": {
+        "archiveId": {
+          "const": "archive-1"
+        },
+        "label": {
+          "type": "string"
+        },
+        "selection": {
+          "const": "self_authored_texts"
+        }
+      }
+    },
+    "locale": {
+      "enum": [
+        "de",
+        "en"
+      ]
+    },
+    "timezones": {
+      "const": [
+        "UTC"
+      ]
+    },
+    "entities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memories",
+        "perspectives",
+        "authors",
+        "provenance"
+      ],
+      "properties": {
+        "memories": {
+          "$ref": "#/$defs/entity"
+        },
+        "perspectives": {
+          "$ref": "#/$defs/entity"
+        },
+        "authors": {
+          "$ref": "#/$defs/entity"
+        },
+        "provenance": {
+          "$ref": "#/$defs/entity"
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "target",
+          "type"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^memory-[1-9][0-9]*$"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^perspective-[1-9][0-9]*$"
+          },
+          "type": {
+            "const": "has_perspective"
+          }
+        }
+      }
+    },
+    "omissions": {
+      "const": [
+        {
+          "category": "other_archive_content",
+          "reason": "outside_selected_scope"
+        }
+      ]
+    },
+    "viewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entryPoint",
+        "offline",
+        "playbackFormats"
+      ],
+      "properties": {
+        "entryPoint": {
+          "const": "viewer/index.html"
+        },
+        "offline": {
+          "const": true
+        },
+        "playbackFormats": {
+          "const": []
+        }
+      }
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "application",
+        "version",
+        "schemaVersion",
+        "mediaRecipes"
+      ],
+      "properties": {
+        "application": {
+          "const": "legasee.art"
+        },
+        "version": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1"
+        },
+        "mediaRecipes": {
+          "const": []
+        }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "checksums"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "SHA-256"
+        },
+        "checksums": {
+          "const": "checksums.sha256"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "count",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(?:data/[a-z]+\\.json|viewer/(?:index|en|de)\\.html|README\\.txt|schema/manifest\\.schema\\.json|checksums\\.sha256)$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "bytes",
+        "sha256",
+        "role"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(?:data/[a-z]+\\.json|viewer/(?:index|en|de)\\.html|README\\.txt|schema/manifest\\.schema\\.json|checksums\\.sha256)$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "role": {
+          "enum": [
+            "data",
+            "viewer",
+            "instructions",
+            "schema",
+            "checksums"
+          ]
+        }
+      }
+    }
+  }
+}

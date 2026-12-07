@@ -14,6 +14,16 @@ async function mustDeny(operation) {
   try {await operation;} catch(e) {if(e.$metadata?.httpStatusCode===403) return; throw e;}
   throw new Error('expected denial');
 }
+function openEnvelope(envelope,context) {
+  if(envelope[0]!==1) throw new Error('version');
+  const key=privateDecrypt({key:fixture.privateKey,oaepHash:'sha256'},envelope.subarray(1,385));
+  try {
+    const cipher=createDecipheriv('aes-256-gcm',key,envelope.subarray(385,397));
+    cipher.setAAD(Buffer.from(context));
+    cipher.setAuthTag(envelope.subarray(397,413));
+    return Buffer.concat([cipher.update(envelope.subarray(413)),cipher.final()]);
+  } finally {key.fill(0);}
+}
 try {
   if (fixture.action==='init' || fixture.action==='bucket') {
     await client(fixture.admin).send(new CreateBucketCommand({Bucket:bucket}));
@@ -21,6 +31,14 @@ try {
     const keys=generateKeyPairSync('rsa',{modulusLength:3072,
       publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});
     process.stdout.write(JSON.stringify(keys));
+  } else if (fixture.action==='verify-memory') {
+    const context=[fixture.workspace,fixture.archive,fixture.memory,fixture.perspective,'body-v1'].join('/');
+    const envelope=Buffer.from(fixture.box,'hex');
+    if(!openEnvelope(envelope,context).equals(Buffer.from(fixture.body,'utf8'))) throw new Error('body mismatch');
+    let rejected=false;
+    try {openEnvelope(envelope,context+'/different');} catch {rejected=true;}
+    if(!rejected) throw new Error('context');
+    process.stdout.write('verified');
   } else if (fixture.action==='verify') {
     const Key=fixture.workspace+'/'+fixture.id, get=()=>new GetObjectCommand({Bucket:bucket,Key});
     const anon=await fetch('http://127.0.0.1:'+fixture.port+'/'+bucket+'/'+Key);
@@ -29,16 +47,7 @@ try {
     const response=await client(fixture.reader).send(get());
     const box=Buffer.from(await response.Body.transformToByteArray());
     const expected=Buffer.from(fixture.bytes,'base64');
-    function open(envelope,purpose) {
-      if(envelope[0]!==1) throw new Error('version');
-      const key=privateDecrypt({key:fixture.privateKey,oaepHash:'sha256'},envelope.subarray(1,385));
-      try {
-        const cipher=createDecipheriv('aes-256-gcm',key,envelope.subarray(385,397));
-        cipher.setAAD(Buffer.from(Key+'/'+purpose));
-        cipher.setAuthTag(envelope.subarray(397,413));
-        return Buffer.concat([cipher.update(envelope.subarray(413)),cipher.final()]);
-      } finally {key.fill(0);}
-    }
+    const open=(envelope,purpose)=>openEnvelope(envelope,Key+'/'+purpose);
     if (!open(box,'source').equals(expected)) throw new Error('source mismatch');
     const metadata=JSON.parse(open(Buffer.from(fixture.metadata,'hex'),'metadata'));
     if (metadata.filename!==fixture.filename || metadata.mime!==fixture.mime) throw new Error('metadata mismatch');

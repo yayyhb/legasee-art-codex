@@ -34,7 +34,8 @@ export async function workspace(db:PoolClient,id:string) {
 export async function me(db:PoolClient,actor:string) {
   return {id:actor, workspaces:(await db.query('SELECT '+workspaceFields+' FROM workspace WHERE is_member(id) ORDER BY created_at,id')).rows};
 }
-export async function once(db:PoolClient, actor:string, route:string, key:string|undefined, input:unknown, create:(id:string)=>Promise<void>) {
+export async function once(db:PoolClient, actor:string, route:string, key:string|undefined, input:unknown,
+  create:(id:string)=>Promise<void>, authorizeReplay?:(id:string)=>Promise<void>) {
   if (!key || !/^[A-Za-z0-9_~-]{22,128}$/.test(key)) return invalid();
   const digest=hash(key), body=hash(JSON.stringify(input));
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[actor+route+digest]);
@@ -42,6 +43,7 @@ export async function once(db:PoolClient, actor:string, route:string, key:string
   await db.query('DELETE FROM request_key WHERE account_id=$1 AND route=$2 AND key_hash=$3 AND expires_at<=now()',args);
   const prior=(await db.query('SELECT body_hash,result_id FROM request_key WHERE account_id=$1 AND route=$2 AND key_hash=$3',args)).rows[0];
   if (prior) {
+    if (authorizeReplay) await authorizeReplay(prior.result_id);
     if (prior.body_hash !== body) throw new Problem('IDEMPOTENCY_CONFLICT');
     return prior.result_id as string;
   }

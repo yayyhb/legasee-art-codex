@@ -2,7 +2,7 @@
 
 **One life. Many perspectives.** / **Ein Leben. Viele Perspektiven.**
 
-Specification baseline 1.0 · **M1 in progress, 2026-12-02.** A synthetic account can sign in, create a private archive for a living person and upload a file to encrypted local quarantine.
+Specification baseline 1.0 · **M1 in progress, 2026-12-06.** A synthetic account can sign in, create a private archive for a living person, upload a file to encrypted quarantine and add a self-authored text memory to a private timeline.
 
 This repository contains the 15 agreed development documents, a package checker, M0 decision evidence and tools for installing the local development environment. **G0 passed on 2026-12-02 for local M1 development using synthetic data and EUR 0 in external services.** Product acceptance starts at G1. [G0 assessment](docs/review/m0-review.txt)
 
@@ -26,9 +26,13 @@ npm.cmd ci --prefix services/api --ignore-scripts --no-fund
 
 Set two **disposable test passwords** at the hidden prompts. Open the printed loopback address, sign in as `fixture-a`, create a workspace, then an archive. Use a separate private browser window to sign in as `fixture-b`. The client supports German and English. Use generated test data only. Ctrl+C ends the demo and removes its temporary PostgreSQL database and Keycloak realm. Each run starts empty.
 
+Under **Write a memory** / **Erinnerung festhalten**, select your archive, enter a title, your recollection and optionally an approximate year. The private timeline lists memories in year order and puts undated entries last. It shows authorship when the perspective is visible. The service encrypts the submitted text. To read your original text in the single-profile synthetic demo, start `tools/run_private_archive.py demo --fixture-reader` with the same Python interpreter. Select **Schilderung lesen** or **Read recollection** next to its title. Closing the text removes it from the page. A dedicated service can also handle reads as described in the deployment guide. [Memory intake](docs/review/m1-manual-memory.txt) · [Owner read evidence](docs/review/m1-memory-read.txt)
+
+With the reader attached, select **Eigene Texte als ZIP herunterladen** or **Download my texts as ZIP** under the timeline. Extract the ZIP and open `viewer/index.html`. It includes the verbatim texts, their attribution and approximate dates, structured JSON and SHA-256 checksums. Anyone with the downloaded file can read it. The local text-only selection supports up to 256 memories per archive. [Export evidence](docs/review/m1-text-export.txt)
+
 Select the destination archive, choose a generated file of 1 byte to 1 MiB and submit it to quarantine. After an interrupted transfer, selecting the same file and destination again in the same tab resumes the session. The status shows when the bytes have reached SeaweedFS. Closing the demo discards its temporary database and objects. A separately provisioned service keeps its key in its own profile.
 
-Replace `demo` with `test` for the automated API and browser checks. Test mode generates its credentials, compiles the service, applies the migrations and uses the installed Edge or Chrome. The test compares the stored bytes with the original fixture. The browser test checks a canonical WAV and an unsupported file using a disposable DPAPI key. Promotion to private original storage, playback and export remain open at G1. [Toolchain setup](docs/engineering/DEPLOYMENT.md) · [API contract](packages/contracts/private-archive.yaml) · [WF-01 evidence](docs/review/m1-private-archive.txt) · [WF-02 intake evidence](docs/review/m1-quarantine.txt)
+Replace `demo` with `test` for the automated API and browser checks. Test mode generates its credentials, compiles the service, applies the migrations and uses the installed Edge or Chrome. The test compares the stored bytes with the original fixture. The browser test checks a canonical WAV and an unsupported file using a disposable DPAPI key. Promotion to private original storage, playback and full archive export with original media remain open at G1. [Toolchain setup](docs/engineering/DEPLOYMENT.md) · [API contract](packages/contracts/private-archive.yaml) · [WF-01 evidence](docs/review/m1-private-archive.txt) · [WF-02 intake evidence](docs/review/m1-quarantine.txt)
 
 Each completed upload queues a private validation job. With a validation service attached, use **Check last upload** or **Letzten Upload prüfen** to read the result. Both outcomes keep the file in quarantine. The default demo queues work. To attach a broker running under a separate Windows account, follow [local service setup](docs/engineering/DEPLOYMENT.md#dedicated-local-validation-service).
 
@@ -59,7 +63,7 @@ On the prepared Windows x64 workstation, run the separate media sandbox check wi
 | [DIGITAL_LEGACY.md](docs/governance/DIGITAL_LEGACY.md) | Succession, capsules, portable archives and exit |
 | [BUSINESS_MODEL.md](docs/product/BUSINESS_MODEL.md) | Sustainable freemium and cost gates |
 | [ROADMAP.md](docs/product/ROADMAP.md) | Milestones, decision register, owners and release gates |
-| [TESTING.md](docs/engineering/TESTING.md) | Required tests and evidence; none run for the application |
+| [TESTING.md](docs/engineering/TESTING.md) | Required tests, local execution records and acceptance gaps |
 | [DEPLOYMENT.md](docs/engineering/DEPLOYMENT.md) | Proposed environments, delivery, recovery and operations |
 
 ## Repository structure

@@ -7,6 +7,7 @@ const problems = {
   FORBIDDEN: [403, 'Action unavailable', 'Aktion nicht verfügbar'],
   IDEMPOTENCY_CONFLICT: [409, 'Request key already used', 'Anfrageschlüssel bereits verwendet'],
   PROVIDER_UNAVAILABLE: [503, 'Service unavailable', 'Dienst nicht verfügbar'],
+  EXPORT_LIMIT: [413, 'The local export supports up to 256 text memories', 'Der lokale Export unterstützt bis zu 256 Texterinnerungen'],
   INTERNAL_ERROR: [500, 'Request failed', 'Anfrage fehlgeschlagen'],
   QUOTA_EXCEEDED: [409, 'Local upload budget reached', 'Lokales Uploadkontingent ausgeschöpft'],
   UPLOAD_TOO_LARGE: [413, 'File exceeds the local size limit', 'Datei überschreitet das lokale Größenlimit'],
@@ -65,12 +66,13 @@ export function cursor(actor: string, workspace: string, stamp: string, id: stri
   const tag = createHmac('sha256', config('LEGASEE_CURSOR_KEY')).update([actor,workspace,data].join('/')).digest('base64url');
   return data + '.' + tag;
 }
-export function readCursor(actor: string, workspace: string, token: unknown) {
+export function readCursor(actor: string, workspace: string, token: unknown, order:'timestamp'|'date'='timestamp') {
   if (token === undefined) return null;
   if (typeof token !== 'string' || token.length > 300) return invalid();
   try {
     const [stamp,id] = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString());
-    if (!uuid(id) || typeof stamp !== 'string' || new Date(stamp).toISOString() !== stamp) return invalid();
+    if (!uuid(id) || typeof stamp !== 'string' ||
+        (order==='date' ? date(stamp)!==stamp : new Date(stamp).toISOString()!==stamp)) return invalid();
     const expected = Buffer.from(cursor(actor,workspace,stamp,id));
     const actual = Buffer.from(token);
     if (expected.length !== actual.length || !timingSafeEqual(expected,actual)) return invalid();

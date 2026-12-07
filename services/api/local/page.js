@@ -6,10 +6,19 @@ const list = document.querySelector('#archives');
 const upload = document.querySelector('#upload');
 const status = document.querySelector('#status');
 const checkUpload = document.querySelector('#check-upload');
+const memoryForm = document.querySelector('#new-memory');
+const memoryArchive = memoryForm.elements.memoryArchive;
+const timeline = document.querySelector('#timeline');
+const emptyTimeline = document.querySelector('#timeline-empty');
+const moreMemories = document.querySelector('#more-memories');
+const exportButton = document.querySelector('#export-texts');
+let timelineLoad=0, archiveLoad=0, nextMemoryPage=null;
 let lastUpload;
 const pendingKeys = new Map();
 async function api(path, body, method=body?'POST':'GET', requestKey) {
   const headers = {'Accept-Language': lang};
+  const zip=path.endsWith('/exports/self-authored-text.zip');
+  if(zip) headers['X-CSRF-Token']=document.querySelector('[name=csrf]').value;
   const contents=method==='POST'?JSON.stringify(body):undefined;
   if (method==='POST') {
     const pending=pendingKeys.get(path);
@@ -26,27 +35,145 @@ async function api(path, body, method=body?'POST':'GET', requestKey) {
     const issue = await r.json().catch(()=>({}));
     throw new Error(issue.title || (lang==='de'?'Anfrage fehlgeschlagen':'Request failed'));
   }
-  const result=await r.json();
+  const result=zip?await r.blob():await r.json();
   if(body) pendingKeys.delete(path);
   return result;
 }
 async function refreshArchives() {
-  const w = select.value;
+  const w = select.value, generation=++archiveLoad, previousArchive=memoryArchive.value;
   list.replaceChildren();
   upload.elements.destination.replaceChildren();
+  memoryArchive.replaceChildren();
+  clearTimeline();
   if (!w) return;
+  const memoryOptions=[];
   let cursor = null;
   do {
     const page = await api('workspaces/'+w+'/archives'+(cursor?'?cursor='+encodeURIComponent(cursor):''));
-    if (w !== select.value) return;
+    if (generation !== archiveLoad) return;
     for (const a of page.items) {
       const li=document.createElement('li');
       li.textContent=a.title+(a.person?' · '+a.person.displayName:''); list.append(li);
       upload.elements.destination.add(new Option(a.title,a.id));
+      memoryOptions.push(new Option(a.title,a.id));
     }
     cursor=page.nextCursor;
   } while (cursor);
+  memoryArchive.replaceChildren(...memoryOptions);
+  if (memoryOptions.some(o=>o.value===previousArchive)) memoryArchive.value=previousArchive;
+  else if(previousArchive) clearDraft();
+  await loadTimeline();
 }
+function clearTimeline() {
+  timelineLoad++;
+  nextMemoryPage=null;
+  timeline.replaceChildren();
+  moreMemories.hidden=true;
+  emptyTimeline.hidden=true;
+  if(exportButton) exportButton.disabled=true;
+}
+exportButton?.addEventListener('click',async()=>{
+  const generation=timelineLoad;
+  const path='workspaces/'+select.value+'/archives/'+memoryArchive.value+'/exports/self-authored-text.zip';
+  exportButton.disabled=true;
+  status.textContent=lang==='de'?'ZIP-Datei wird erstellt.':'Preparing ZIP file.';
+  try {
+    const blob=await api(path);
+    if(generation!==timelineLoad) return;
+    const link=document.createElement('a');
+    const url=URL.createObjectURL(blob);
+    try {
+      link.href=url;
+      link.download='legasee-texts.zip';
+      link.click();
+    } finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    status.textContent=lang==='de'?'Download gestartet.':'Download started.';
+  } catch(error) {
+    if(generation===timelineLoad) status.textContent=error.message;
+  } finally {if(generation===timelineLoad) exportButton.disabled=false;}
+});
+function addReadControl(item, entry) {
+  const button=document.createElement('button'), body=document.createElement('p');
+  const openLabel=lang==='de'?'Schilderung lesen':'Read recollection';
+  const closeLabel=lang==='de'?'Schilderung schließen':'Close recollection';
+  body.hidden=true;
+  body.lang=entry.perspective.language;
+  body.id='body-'+entry.perspective.id;
+  body.className='recollection';
+  button.type='button';
+  button.textContent=openLabel;
+  button.setAttribute('aria-label',openLabel+' · '+entry.title);
+  button.setAttribute('aria-controls',body.id);
+  button.setAttribute('aria-expanded','false');
+  button.addEventListener('click',async()=>{
+    if(!body.hidden) {
+      body.replaceChildren();
+      body.hidden=true;
+      button.textContent=openLabel;
+      button.setAttribute('aria-label',openLabel+' · '+entry.title);
+      button.setAttribute('aria-expanded','false');
+      return;
+    }
+    if(button.getAttribute('aria-busy')==='true') return;
+    button.setAttribute('aria-busy','true');
+    try {
+      const path='workspaces/'+entry.workspaceId+'/archives/'+entry.archiveId+'/memories/'+entry.id+
+        '/perspectives/'+entry.perspective.id+'/body';
+      const result=await api(path);
+      if(!item.isConnected) return;
+      body.textContent=result.body;
+      body.hidden=false;
+      button.setAttribute('aria-expanded','true');
+      button.textContent=closeLabel;
+      button.setAttribute('aria-label',closeLabel+' · '+entry.title);
+      status.textContent=lang==='de'?'Schilderung geöffnet.':'Recollection opened.';
+    } catch(error) {
+      if(item.isConnected) status.textContent=error.message;
+    } finally {button.removeAttribute('aria-busy');}
+  });
+  item.append(' ',button,body);
+}
+window.addEventListener('pagehide',clearTimeline);
+window.addEventListener('pageshow',event=>{
+  if(event.persisted) refresh(select.value).catch(error=>{status.textContent=error.message;});
+});
+async function loadTimeline(append=false) {
+  if(!append) clearTimeline();
+  const id=memoryArchive.value;
+  if(!id) return;
+  const generation=++timelineLoad;
+  moreMemories.disabled=true;
+  try {
+    const url='workspaces/'+select.value+'/archives/'+id+'/timeline';
+    const page=await api(url+(append?'?cursor='+encodeURIComponent(nextMemoryPage):''));
+    if(generation!==timelineLoad) return;
+    if(exportButton) exportButton.disabled=false;
+    for(const entry of page.items) {
+      const item=document.createElement('li');
+      const year=entry.occurredStart?.slice(0,4);
+      const when=year?(lang==='de'?'etwa ':'around ')+year:(lang==='de'?'Jahr unbekannt':'Year unknown');
+      item.textContent=[entry.title,when,...(entry.perspective?[lang==='de'?'Von mir':'By me']:[])].join(' · ');
+      if(entry.perspective && timeline.dataset.reader==='on') addReadControl(item,entry);
+      timeline.append(item);
+    }
+    nextMemoryPage=page.nextCursor;
+    moreMemories.hidden=!nextMemoryPage;
+    emptyTimeline.hidden=timeline.childElementCount>0;
+  } catch(error) {
+    if(generation===timelineLoad) {clearTimeline();throw error;}
+  } finally {if(generation===timelineLoad) moreMemories.disabled=false;}
+}
+function clearDraft() {
+  memoryForm.elements.memoryTitle.value='';
+  memoryForm.elements.recollection.value='';
+  memoryForm.elements.year.value='';
+  memoryForm.elements.bodyLanguage.value=lang;
+}
+memoryArchive.addEventListener('change',()=>{
+  clearDraft();
+  loadTimeline().catch(error=>{status.textContent=error.message;});
+});
+moreMemories.addEventListener('click',()=>loadTimeline(true).catch(error=>{status.textContent=error.message;}));
 async function refresh(preferred) {
   const self = await api('me');
   select.replaceChildren(...self.workspaces.map(w=>new Option(w.name,w.id)));
@@ -66,7 +193,18 @@ handle(archive,async()=>{
     person:{displayName:archive.elements.person.value,lifeStatus:'living'}});
   archive.elements.title.value='';archive.elements.person.value='';await refreshArchives();
 });
+handle(memoryForm,async()=>{
+  const w=select.value, id=memoryArchive.value, fields=memoryForm.elements;
+  const year=fields.year.value?String(fields.year.valueAsNumber).padStart(4,'0'):null;
+  const input={title:fields.memoryTitle.value, datePrecision:year?'year':'unknown',
+    perspective:{body:fields.recollection.value,language:fields.bodyLanguage.value}};
+  if(year) {input.occurredStart=year+'-01-01';input.occurredEnd=year+'-12-31';}
+  await api('workspaces/'+w+'/archives/'+id+'/memories',input);
+  if(w===select.value && id===memoryArchive.value) {clearDraft();await loadTimeline();}
+  return lang==='de'?'Erinnerung gespeichert.':'Memory saved.';
+});
 select.addEventListener('change',()=>{
+  clearDraft();
   lastUpload=undefined;
   checkUpload.disabled=true;
   status.textContent='';
@@ -128,7 +266,7 @@ document.querySelector('nav').addEventListener('click',async e=>{
     const response=await fetch(link.href);
     const translated=new DOMParser().parseFromString(await response.text(),'text/html');
     if(!translated.querySelector('#new-workspace')) {location.assign(link.href);return;}
-    for (const selector of ['h1','main > p:first-of-type','h2','button','label']) {
+    for (const selector of ['h1','main > p:first-of-type','h2','button:not(#timeline button)','label','#memory-note','#timeline-empty','#export-note']) {
       const current=document.querySelectorAll(selector), next=translated.querySelectorAll(selector);
       current.forEach((element,i)=>{element.firstChild.nodeValue=next[i].firstChild.nodeValue;});
     }
@@ -137,6 +275,7 @@ document.querySelector('nav').addEventListener('click',async e=>{
     document.title=translated.title;
     status.textContent='';
     history.replaceState(null,'',link.href);
+    await loadTimeline();
   } catch {status.textContent=lang==='de'?'Sprachwechsel fehlgeschlagen':'Language change failed';}
 });
 refresh().catch(e=>{status.textContent=e.message;});

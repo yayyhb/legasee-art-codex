@@ -2,9 +2,12 @@
 import { createDecipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, privateDecrypt } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import pg from 'pg';
+import { CompactEncrypt, importJWK } from 'jose';
 
 function dpapi(operation, bytes) {
   const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
@@ -27,25 +30,86 @@ function initialize(file, fixturePem) {
   finally {der.fill(0);}
   return publicPem(key);
 }
-function openSource(cfg, box, src, objectKey) {
-  if(box[0]!==1) throw new Error('version');
+function loadWrappingKey(cfg) {
   const der=dpapi('Unprotect',readFileSync(cfg.keyFile));
   let key;
   try {key=createPrivateKey({key:der,format:'der',type:'pkcs8'});}
   finally {der.fill(0);}
   if(publicPem(key)!==cfg.publicKey) throw new Error('key version');
+  return key;
+}
+function openEnvelope(cfg, box, context, key=loadWrappingKey(cfg)) {
+  if(box[0]!==1) throw new Error('version');
   const dataKey=privateDecrypt({key,oaepHash:'sha256'},box.subarray(1,385));
   try {
     const cipher=createDecipheriv('aes-256-gcm',dataKey,box.subarray(385,397));
-    cipher.setAAD(Buffer.from(objectKey+'/source'));
+    cipher.setAAD(Buffer.from(context));
     cipher.setAuthTag(box.subarray(397,413));
-    const data=Buffer.concat([cipher.update(box.subarray(413)),cipher.final()]);
-    if(data.length!==src.byte_size || createHash('sha256').update(data).digest('hex')!==src.sha256) {
-      data.fill(0);
-      throw new Error('integrity');
-    }
-    return data;
+    const bytes=cipher.update(box.subarray(413));
+    try {cipher.final();return bytes;} catch(error) {bytes.fill(0);throw error;}
   } finally {dataKey.fill(0);}
+}
+function exportBytes(cfg,job) {
+  const key=loadWrappingKey(cfg);
+  const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+  const items=job.items.map(({box,context,...metadata})=>{
+    const bytes=openEnvelope(cfg,Buffer.from(box,'base64'),context,key);
+    try {return {...metadata,body:decoder.decode(bytes)};} finally {bytes.fill(0);}
+  });
+  const script=fileURLToPath(new URL('../../../tools/portable_text.py',import.meta.url));
+  const input=Buffer.from(JSON.stringify({title:job.title,locale:job.locale,items}));
+  try {
+    const result=spawnSync(cfg.python,['-I','-B',script],{input,windowsHide:true,timeout:10000,
+      maxBuffer:12*1024*1024,stdio:['pipe','pipe','ignore']});
+    if(result.status!==0 || !result.stdout?.length) throw new Error('export');
+    return result.stdout;
+  } finally {input.fill(0);}
+}
+function openSource(cfg, box, src, objectKey) {
+  const data=openEnvelope(cfg,box,objectKey+'/source');
+  if(data.length!==src.byte_size || createHash('sha256').update(data).digest('hex')!==src.sha256) {
+    data.fill(0);
+    throw new Error('integrity');
+  }
+  return data;
+}
+
+async function serveMemoryReads(cfg) {
+  const db=new pg.Client({host:'127.0.0.1',port:cfg.dbPort,user:'legasee_worker',password:cfg.dbPassword,
+    database:'postgres',connectionTimeoutMillis:3000,statement_timeout:5000,idle_in_transaction_session_timeout:25000});
+  await db.connect();
+  try {
+    while(true) {
+      let worked=false;
+      for (const kind of ['memory_read','text_export']) {
+        await db.query('BEGIN');
+        const job=(await db.query('SELECT * FROM legasee.next_'+kind+'()')).rows[0];
+        if(job) {
+          worked=true;
+          let reply=null;
+          try {
+            const key=await importJWK(job.pub,'ECDH-ES');
+            const bytes=kind==='text_export' ? exportBytes(cfg,job) : openEnvelope(cfg,job.box,job.context);
+            try {
+              reply=await new CompactEncrypt(bytes).setProtectedHeader({alg:'ECDH-ES',enc:'A256GCM',kid:job.id}).encrypt(key);
+            } finally {bytes.fill(0);}
+          } catch { /* Missing key or invalid envelope yields a neutral unavailable result. */ }
+          try {
+            await db.query('SELECT legasee.finish_'+kind+'($1,$2)',[job.id,reply]);
+          } catch(error) {
+            // A failed receipt and its outbox event must roll back together.
+            // Let the other queue run while this live request awaits a retry.
+            await db.query('ROLLBACK');
+            if(!['23514','40001','40P01'].includes(error.code)) throw error;
+            await delay(250);
+            continue;
+          }
+        }
+        await db.query('COMMIT');
+      }
+      if(!worked) await delay(250);
+    }
+  } finally {await db.end();}
 }
 
 async function fetchBox(storage, objectKey, size) {
@@ -155,6 +219,7 @@ async function processOne(cfg, screening=false) {
 try {
   const cfg=JSON.parse(readFileSync(0,'utf8'));
   if(cfg.action==='init') process.stdout.write(initialize(cfg.keyFile,cfg.fixturePem));
+  else if(cfg.action==='read') await serveMemoryReads(cfg);
   else if(cfg.action==='run' || cfg.action==='scan') process.stdout.write(await processOne(cfg,cfg.action==='scan'));
   else throw new Error('mode');
 } catch {

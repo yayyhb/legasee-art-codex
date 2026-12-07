@@ -1,4 +1,4 @@
-"""Local synthetic validation service. Run init and serve in its dedicated Windows profile."""
+"""Local synthetic key service for validation, screening and owner memory reads."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -13,6 +13,7 @@ import tempfile
 import time
 from threading import Event
 
+from local_malware_scan import ScannerAccessDenied, SignatureSnapshotUnavailable, check_snapshot
 from validation_runtime import ROOT, SYSTEM, acl, compile_worker
 
 BROKER = ROOT/"services/api/local/validation-broker.mjs"
@@ -72,6 +73,14 @@ def invoke(node, action, **fields):
     return r.stdout
 
 
+def process_job(node, action, options):
+    if action == "scan":
+        # A long-lived service may outlive its startup snapshot. Check before
+        # starting the broker, which claims the next upload as its first step.
+        check_snapshot(Path(options["work"])/"scanner"/"definitions", options["signatures"]["daily"])
+    return invoke(node, action, **options)
+
+
 def prepare(work, key_file, config, *, screening=False):
     if not key_file.is_file():
         raise MissingWrappingKey("Missing versioned wrapping key")
@@ -107,10 +116,28 @@ Confirm-Descriptor $key.GetAccessControl() $env:LEGASEE_OWNER $env:LEGASEE_OWNER
         raise ValueError("Unexpected wrapping key owner or permissions")
 
 
+@contextmanager
+def memory_reader(node, config, key_file):
+    options = dict(action="read", python=sys.executable, dbPort=config["dbPort"], dbPassword=config["dbPassword"],
+                   publicKey=config["publicKey"], keyFile=str(key_file))
+    with subprocess.Popen([node, BROKER], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW) as proc:
+        try:
+            proc.stdin.write(json.dumps(options).encode("utf-8"))
+            proc.stdin.close()
+            yield proc
+            if proc.poll() is not None:
+                raise RuntimeError("Memory reader stopped")
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            proc.wait(timeout=10)
+
+
 def consume(node, options, stop, *, fail_fast, rendezvous=None, action="run"):
     while not stop.is_set() and (rendezvous is None or rendezvous.exists()):
         try:
-            result = invoke(node, action, **options)
+            result = process_job(node, action, options)
         except RuntimeError:
             if fail_fast:
                 raise
@@ -162,7 +189,7 @@ def fixture_consumer(work, node, keys, config):
         if screen:
             if scan_options is None:
                 scan_options = prepare(stage, key_file, config, screening=True)
-            return invoke(node, "scan", **scan_options)
+            return process_job(node, "scan", scan_options)
         if legacy_receipt:
             # Fault injection confined to this synthetic supervisor. Simulate
             # the old launcher's success code for a structure-only check.
@@ -206,12 +233,17 @@ def read_service_config(config_path, operator_sid, sid):
     return read_operator_config(config_path, operator_sid, sid)
 
 
-def run_service(node, config, key_dir, rendezvous, *, once=False, screening=False):
+def run_service(node, config, key_dir, rendezvous, *, once=False, screening=False, reading=False):
     sid = current_sid()
     identity = json.loads((key_dir/"identity.json").read_bytes())
     if identity != dict(brokerSid=sid, publicKey=config["publicKey"]) or config["brokerSid"] != sid:
         raise ValueError("Key identity or operator mismatch")
     verify_key_permissions(key_dir, sid)
+    if reading:
+        with memory_reader(node, config, key_dir/KEY_NAME) as proc:
+            while rendezvous.exists() and proc.poll() is None:
+                time.sleep(0.5)
+        return
     with tempfile.TemporaryDirectory(prefix="legasee-validator-") as tmp:
         work = Path(tmp).resolve()
         private_directory(work, sid)
@@ -221,7 +253,7 @@ def run_service(node, config, key_dir, rendezvous, *, once=False, screening=Fals
             check_host(work)
         action = "scan" if screening else "run"
         if once:
-            return invoke(node, action, **options)
+            return process_job(node, action, options)
         consume(node, options, Event(), fail_fast=False, rendezvous=rendezvous, action=action)
 
 
@@ -230,7 +262,7 @@ def service():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("init")
-    for action in ("serve","screen"):
+    for action in ("serve","screen","read"):
         command = commands.add_parser(action)
         command.add_argument("config", type=Path)
         command.add_argument("--operator-sid", required=True)
@@ -245,8 +277,11 @@ def service():
         print(descriptor)
         return
     config = read_service_config(args.config, args.operator_sid, sid)
-    run_service(node, config, KEY_DIR, args.config, screening=args.action=="screen")
+    run_service(node, config, KEY_DIR, args.config, screening=args.action=="screen", reading=args.action=="read")
 
 
 if __name__ == "__main__":
-    service()
+    try:
+        service()
+    except (SignatureSnapshotUnavailable, ScannerAccessDenied) as error:
+        sys.exit(str(error))
