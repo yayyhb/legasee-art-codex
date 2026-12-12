@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: legasee.art local private archive
-  version: 0.5.0
+  version: 0.6.0
   description: Local synthetic accounts, private archives, bounded quarantine intake and self-authored text memories.
   license:
     name: No license granted (see package terms)
@@ -149,15 +149,36 @@ paths:
       responses:
         '200':
           description: Authorized summaries with ID as the tie-breaker within each year
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items, nextCursor]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/MemorySummary' } }
-                  nextCursor: { type: [string, 'null'] }
+          content: { application/json: { schema: { $ref: '#/components/schemas/MemoryPage' } } }
         '404': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
+  /workspaces/{workspaceId}/archives/{archiveId}/search:
+    parameters:
+      - { $ref: '#/components/parameters/WorkspaceId' }
+      - { name: archiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    post:
+      operationId: searchMemoryTitles
+      summary: Search visible memory titles in one archive
+      description: Read-only literal substring search using Unicode case folding. Results follow timeline order. Send the same trimmed, NFC-normalized query on subsequent pages. Browser sessions require the CSRF header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [q]
+              properties:
+                q: { type: string, minLength: 1, maxLength: 200, description: Nonblank title fragment without C0 control characters or unpaired surrogates. }
+                limit: { type: integer, minimum: 1, maximum: 100, default: 25 }
+                cursor: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: Authorized matching summaries in chronological order
+          content: { application/json: { schema: { $ref: '#/components/schemas/MemoryPage' } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
         default: { $ref: '#/components/responses/Problem' }
   /workspaces/{workspaceId}/archives/{archiveId}/memories/{memoryId}/perspectives/{perspectiveId}/body:
     parameters:
@@ -338,6 +359,12 @@ components:
             datePrecision: { const: year }
             occurredStart: { type: string, format: date, pattern: '^[0-9]{4}-01-01$' }
             occurredEnd: { type: string, format: date, pattern: '^[0-9]{4}-12-31$' }
+    MemoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MemorySummary' } }
+        nextCursor: { type: [string, 'null'] }
     MemorySummary:
       type: object
       required: [id, workspaceId, archiveId, title, datePrecision, occurredStart, occurredEnd, perspective]

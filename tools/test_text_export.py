@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 from urllib import error, request
 from zipfile import ZipFile
@@ -151,3 +152,8 @@ if __name__=="__main__":
     manifest,files=inspect_zip((directory/"browser.zip").read_bytes(),"de")
     for name in ("viewer/index.html","viewer/en.html"):
         (directory/Path(name).name).write_bytes(files[name])
+    subprocess.run([sys.executable, "-E", "-s", "-B", Path(__file__).with_name("read_text_archive.py"),
+                    directory/"browser.zip", "--viewer", directory/"rebuilt"], check=True, timeout=15)
+    subprocess.run([sys.executable, "-E", "-s", "-B", Path(__file__).with_name("read_text_archive.py"),
+                    directory/"browser.zip", "--restore", directory/"restored"], check=True, timeout=15)
+    assert (directory/"restored/source.zip").read_bytes() == (directory/"browser.zip").read_bytes()

@@ -1,8 +1,14 @@
 # Roadmap, decisions and release gates
 
+Local M2 decision, 2026-12-12, WF-11 / REQ-16. Re-import a v1 text selection into a fresh offline workspace using the SQLite library included with the pinned Python runtime. Preserve the supplied ZIP, export-local relationships, source attribution and provenance. Publish the directory after reading the committed records back. A live application import and the round-trip of original media remain open. [Text recovery record](../review/m2-text-restore.txt)
+
+Local M2 decision, 2026-12-11, WF-11 / REQ-16. Verify existing self-authored text ZIPs offline and rebuild their DE/EN viewer from checked data. The owner can check an export independently of the running service. Re-import into an isolated workspace and media round-trip remain open. [Offline verification](../review/m2-offline-text.txt)
+
+Local WF-04 engineering decision, 2026-12-07. Implement REQ-05 title search on the existing protected memory rows. Submit the term in a read-only POST and bind each cursor to the term and archive. Broader metadata search and ready-media playback remain open. [Title search record](../review/m1-title-search.txt)
+
 Local WF-11 decision, 2026-12-06. Ship the controller's own text memories as a scoped legasee-portable/1 ZIP. Use a short-lived encrypted handoff and a script-free DE/EN viewer. Refuse an oversized selection in full at the local limit of 256 memories. Full archive export with original media and re-import remain open. [Text export record](../review/m1-text-export.txt)
 
-Local D-11 engineering decision, 2026-12-06. Deliver a self-authored text only after explicit open through the trusted broker. Each read uses a ten-second request, an in-memory response key and a fresh authority check at delivery. Dedicated-account acceptance and key recovery remain open. [Owner read evidence](../review/m1-memory-read.txt)
+Local D-11 engineering decision, 2026-12-06. Deliver a self-authored text only after explicit open through the trusted broker. Each read uses a ten-second request, an in-memory response key and a fresh authority check at delivery. Dedicated-account text reading and key recovery remain open. [Owner read evidence](../review/m1-memory-read.txt)
 
 Local M1 engineering decision, 2026-12-05. Allow self-authored text memories independently of media promotion. Use the existing public wrapping key for the body, server-bound authorship and a restricted timeline. This increment supports year precision and unknown dates. The target-host scanner check still reports 0xC0000022. [WF-04 record](../review/m1-manual-memory.txt)
 
@@ -10,17 +16,17 @@ D-15 local engineering decision, 2026-12-03. Screen new synthetic uploads using 
 
 D-15 follow-up, 2026-12-04. Stop the screening service before its next claim when its staged daily signatures expire. Restarting with a refreshed snapshot preserves the retry budget of waiting uploads. [Screening service operation](../engineering/DEPLOYMENT.md#local-malware-screening)
 
-**M0 is complete. G0 passed on 2026-12-02 for local M1 development with synthetic data.** The [M0 decision and evidence record](../review/m0-review.txt) identifies the accountable owner, delegated reviewer, technical decisions and limits. G1–G5 remain NOT PASSED.
+G0 passed on 2026-12-02. On 2026-12-11 the owner approved G1 project progression into local synthetic M2 development. Technical G1 checks remain partial. G2–G5 await review. [G0 assessment](../review/m0-review.txt) · [G1 owner decision](../review/g1-owner-decision.txt)
 
-M1 includes local sign-in, private archive creation and one-part uploads to encrypted quarantine. The fixture uses a 1 MiB file limit, a 4 MiB workspace budget, at most 64 charged sessions and a 15-minute incomplete-session lifetime. These are reversible local D-10 test settings. D-10 product limits remain open. The next WF-02 dependencies are acceptance under a dedicated D-11 Windows identity, broader media safety checks and authorized promotion to private original storage. [Private archive evidence](../review/m1-private-archive.txt) · [Quarantine evidence](../review/m1-quarantine.txt)
+M1 includes local sign-in, private archive creation and one-part uploads to encrypted quarantine. The fixture uses a 1 MiB file limit, a 4 MiB workspace budget, at most 64 charged sessions and a 15-minute incomplete-session lifetime. These are reversible local D-10 test settings. D-10 product limits remain open. The remaining WF-02 dependencies include broader media safety checks and authorized promotion to private original storage. [Private archive evidence](../review/m1-private-archive.txt) · [Quarantine evidence](../review/m1-quarantine.txt)
 
-Local D-11/D-15 implementation decision, 2026-12-03. Record the canonical PCM structure check as a private verdict on the job. Keep accepted and unsupported bytes in quarantine. A 30-second renewable lease fences execution and result commit. Recheck the original authority snapshot before returning a verdict. The automated run uses a disposable same-profile key. Separate-profile operation, key recovery and authorized promotion require further evidence. [Integrated validation record](../review/m1-validation.txt)
+Local D-11/D-15 implementation decision, 2026-12-03. Record the canonical PCM structure check as a private verdict on the job. Keep accepted and unsupported bytes in quarantine. A 30-second renewable lease fences execution and result commit. Recheck the original authority snapshot before returning a verdict. The original fixture used a disposable same-profile key. Key recovery and authorized promotion require further evidence. [Integrated validation record](../review/m1-validation.txt)
 
-D-15 local PCM recipe 1, 2026-12-03. After structural validation, a separately isolated FFmpeg 9.0.2 process decodes the complete track. The broker records a private recipe version after the decoded and original PCM digests match. Malware screening, dedicated-account acceptance and promotion remain open. [Decoder evidence](../review/m1-pcm-decode.txt)
+D-15 local PCM recipe 1, 2026-12-03. After structural validation, a separately isolated FFmpeg 9.0.2 process decodes the complete track. The broker records a private recipe version after the decoded and original PCM digests match. Successful isolated malware screening and authorized promotion remain open. [Decoder evidence](../review/m1-pcm-decode.txt)
 
 ## Milestones
 
-WF-02, D-11 acceptance decision. Exercise restart and missing-key behavior on disposable uploads. Use the same key initializer for a second, unused RSA key to test cross-profile decryption. The custodian retains the provisioned wrapping key. Distinct-account evidence requires the dedicated test run. [Key custody record](../review/m1-key-custody.txt)
+WF-02, D-11 local acceptance, 2026-12-11. The operator could neither open the broker's key file nor decrypt its disposable DPAPI test key. The broker validated two browser WAV uploads across a restart with the same protected key. A missing key left the third job pending until revocation cancelled it at zero attempts. [Key custody record](../review/m1-key-custody.txt)
 
 D-10/D-15 fixture choice, 2026-12-02. The first isolated format check is limited to generated PCM WAV with a 44-byte canonical header at the existing 1 MiB test ceiling. Local worker settings are one process, 96 MiB committed memory, two seconds of user CPU time and a five-second wall deadline for this validator. Production format support and budgets remain open. [D-15 host evidence](../review/m1-media-sandbox.txt)
 
@@ -78,7 +84,9 @@ PASSED on 2026-12-02. The product owner confirmed the baseline and M1 scope and 
 
 ### G1 — private vertical slice
 
-NOT PASSED. Actual clients/API/schema are reproducible locally; lockfiles/migrations/OpenAPI are committed. T-01/02/03 and initial T-05/16/19/21/22/23 pass on synthetic data. Original hash survives upload/processing/export; quarantine is inaccessible; second-workspace denial works on every implemented route. Recovery uses a reviewed identity path. Dependency/license checks and initial D-10 limits are recorded. No production/personal data and no claim that later functions exist.
+APPROVED FOR DEVELOPMENT on 2026-12-11 by the requesting product owner. This decision authorizes local synthetic M2 work. Technical acceptance is partial. [Owner decision, verified scope and outstanding evidence](../review/g1-owner-decision.txt)
+
+Technical acceptance criteria include reproducible local clients, API and schema with committed lockfiles, migrations and OpenAPI. T-01/02/03 and initial T-05/16/19/21/22/23 must pass on synthetic data. The original hash must survive upload, processing and export. Verify quarantine isolation and second-workspace denial on every implemented route. Review identity recovery, dependency licenses and initial D-10 limits.
 
 ### G2 — collaboration beta readiness
 

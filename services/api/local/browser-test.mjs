@@ -1,8 +1,7 @@
-import { chromium } from 'playwright-core';
-import { existsSync } from 'node:fs';
+import { launchLocalBrowser, checkOfflineTextPages } from './offline-text-test.mjs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 // Credentials enter and the two synthetic sessions leave only through anonymous pipes.
 // Never print a Playwright trace: its URLs may contain a one-time authorization code.
@@ -11,10 +10,7 @@ for await (const chunk of process.stdin) input+=chunk;
 const {origin,issuer,users,custody,exportDir,python,workspaceLabel='UI fixture'}=JSON.parse(input);
 const archiveLabel=custody?workspaceLabel+' archive':'UI archive';
 const allowed=new Set([origin,new URL(issuer).origin]);
-const executable=[path.join(process.env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe'),
-  path.join(process.env.ProgramFiles,'Google/Chrome/Application/chrome.exe')].find(existsSync);
-if(!executable) throw new Error('Local Edge or Chrome required for browser acceptance.');
-const browser=await chromium.launch({executablePath:executable,headless:true,args:['--disable-background-networking']});
+const browser=await launchLocalBrowser();
 let step='initialization';
 async function waitForVerdict(page,button,text) {
   const end=Date.now()+(custody?180000:45000);
@@ -109,33 +105,46 @@ try {
         await page.locator('#timeline p[lang="de"]').filter({hasText:'Ein synthetischer Text.'}).waitFor();
         const close=page.getByRole('button',{name:'Close recollection · Sommer <1984>'});
         if(await close.getAttribute('aria-expanded')!=='true') throw new Error();
+        step='English keyboard title search';
+        const englishSearch=page.getByRole('searchbox',{name:'Search memory titles'});
+        await englishSearch.fill('synthetischer');
+        const [request]=await Promise.all([page.waitForRequest(req=>new URL(req.url()).pathname.endsWith('/search')),
+          englishSearch.press('Enter')]);
+        if(request.method()!=='POST' || new URL(request.url()).search || request.postDataJSON().q!=='synthetischer') throw new Error();
+        await page.getByText('No matching titles for “synthetischer”.',{exact:true}).waitFor();
+        if(await page.locator('#timeline li').count()!==0) throw new Error();
         await page.getByRole('link',{name:'Deutsch',exact:true}).click();
+        await page.getByText('Keine passenden Titel für „synthetischer“.',{exact:true}).waitFor();
+        step='German title search and keyboard reset';
+        const germanSearch=page.getByRole('searchbox',{name:'Erinnerungstitel durchsuchen'});
+        await germanSearch.fill('OMMER');
+        await germanSearch.press('Enter');
+        await page.getByText('1 Treffer für „OMMER“ angezeigt.',{exact:true}).waitFor();
+        await page.getByRole('button',{name:'Alle Erinnerungen anzeigen'}).press('Enter');
+        if(await germanSearch.inputValue() || !await germanSearch.evaluate(el=>el===document.activeElement)) throw new Error();
         await page.getByRole('region',{name:'Zeitleiste'}).getByRole('listitem').filter({hasText:'etwa 1984 · Von mir'}).waitFor();
         step='German reopen and close';
         const germanOpen=page.getByRole('button',{name:'Schilderung lesen · Sommer <1984>'});
         await germanOpen.press('Enter');
         await page.getByRole('button',{name:'Schilderung schließen · Sommer <1984>'}).press('Enter');
         if(await page.locator('#timeline').textContent().then(t=>t.includes('Ein synthetischer Text.'))) throw new Error();
+        step='Archive export while filtering the timeline';
+        const zipButton=page.getByRole('button',{name:'Eigene Texte als ZIP herunterladen'});
+        const pendingZip=Promise.withResolvers();
+        await page.route('**/exports/self-authored-text.zip',route=>pendingZip.resolve(route),{times:1});
+        await zipButton.press('Enter');
+        const zipRoute=await pendingZip.promise;
+        await germanSearch.fill('unbekannter Titel');
+        await germanSearch.press('Enter');
+        await page.getByText('Keine passenden Titel für „unbekannter Titel“.',{exact:true}).waitFor();
+        if(!await zipButton.isDisabled()) throw new Error();
         step='German ZIP download and disconnected viewer';
-        const [download]=await Promise.all([page.waitForEvent('download'),
-          page.getByRole('button',{name:'Eigene Texte als ZIP herunterladen'}).press('Enter')]);
+        const [download]=await Promise.all([page.waitForEvent('download'),zipRoute.continue()]);
         if(download.suggestedFilename()!=='legasee-texts.zip') throw new Error();
         await download.saveAs(path.join(exportDir,'browser.zip'));
         const verifier=fileURLToPath(new URL('../../../tools/test_text_export.py',import.meta.url));
         execFileSync(python,['-I','-B',verifier,exportDir],{stdio:'ignore',timeout:15000});
-        const offline=await browser.newContext({offline:true,javaScriptEnabled:false});
-        try {
-          const viewer=await offline.newPage();
-          let remote=false;
-          viewer.on('request',req=>{if(!req.url().startsWith('file:')) remote=true;});
-          await viewer.goto(pathToFileURL(path.join(exportDir,'index.html')).href);
-          await viewer.getByRole('heading',{name:'Sommer <1984>',exact:true}).waitFor();
-          await viewer.getByText('Ein synthetischer Text.',{exact:true}).waitFor();
-          await viewer.getByText(/Ungefähres Jahr 1984.*Vom exportierenden Konto verfasst/).waitFor();
-          await viewer.getByRole('link',{name:'English'}).press('Enter');
-          await viewer.getByText(/Approximate year 1984.*Written by the exporting account/).waitFor();
-          if(remote || await viewer.locator('.body').getAttribute('lang')!=='de') throw new Error();
-        } finally {await offline.close();}
+        await checkOfflineTextPages(browser,exportDir);
         await page.getByRole('link',{name:'English',exact:true}).click();
         await page.getByRole('heading',{name:'Timeline'}).waitFor();
         await page.getByLabel('Synthetic file (up to 1 MiB)').setInputFiles({

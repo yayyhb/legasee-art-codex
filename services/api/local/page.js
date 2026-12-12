@@ -10,8 +10,13 @@ const memoryForm = document.querySelector('#new-memory');
 const memoryArchive = memoryForm.elements.memoryArchive;
 const timeline = document.querySelector('#timeline');
 const emptyTimeline = document.querySelector('#timeline-empty');
+const searchForm = document.querySelector('#title-search');
+const clearSearchButton = document.querySelector('#clear-search');
+const searchSummary = document.querySelector('#search-summary');
+let searchTerm='';
 const moreMemories = document.querySelector('#more-memories');
 const exportButton = document.querySelector('#export-texts');
+let activeExport=null;
 let timelineLoad=0, archiveLoad=0, nextMemoryPage=null;
 let lastUpload;
 const pendingKeys = new Map();
@@ -21,10 +26,13 @@ async function api(path, body, method=body?'POST':'GET', requestKey) {
   if(zip) headers['X-CSRF-Token']=document.querySelector('[name=csrf]').value;
   const contents=method==='POST'?JSON.stringify(body):undefined;
   if (method==='POST') {
-    const pending=pendingKeys.get(path);
-    const key=requestKey ?? (pending?.contents===contents ? pending.key : crypto.randomUUID());
-    pendingKeys.set(path,{contents,key});
-    Object.assign(headers, {'Content-Type':'application/json','Idempotency-Key':key,
+    if(!path.endsWith('/search')) {
+      const pending=pendingKeys.get(path);
+      const key=requestKey ?? (pending?.contents===contents ? pending.key : crypto.randomUUID());
+      pendingKeys.set(path,{contents,key});
+      headers['Idempotency-Key']=key;
+    }
+    Object.assign(headers, {'Content-Type':'application/json',
       'X-CSRF-Token':document.querySelector('[name=csrf]').value});
   }
   if (method==='PUT') Object.assign(headers,{'Content-Type':'application/octet-stream','X-CSRF-Token':document.querySelector('[name=csrf]').value});
@@ -44,6 +52,7 @@ async function refreshArchives() {
   list.replaceChildren();
   upload.elements.destination.replaceChildren();
   memoryArchive.replaceChildren();
+  cancelExport();
   clearTimeline();
   if (!w) return;
   const memoryOptions=[];
@@ -61,7 +70,7 @@ async function refreshArchives() {
   } while (cursor);
   memoryArchive.replaceChildren(...memoryOptions);
   if (memoryOptions.some(o=>o.value===previousArchive)) memoryArchive.value=previousArchive;
-  else if(previousArchive) clearDraft();
+  else if(previousArchive) {clearDraft();resetSearch();}
   await loadTimeline();
 }
 function clearTimeline() {
@@ -70,16 +79,23 @@ function clearTimeline() {
   timeline.replaceChildren();
   moreMemories.hidden=true;
   emptyTimeline.hidden=true;
+  searchSummary.textContent='';
+  searchForm.elements.q.disabled=!memoryArchive.value;
+  searchForm.querySelector('[type=submit]').disabled=!memoryArchive.value;
+}
+function cancelExport() {
+  activeExport=null;
   if(exportButton) exportButton.disabled=true;
 }
 exportButton?.addEventListener('click',async()=>{
-  const generation=timelineLoad;
+  const request={};
+  activeExport=request;
   const path='workspaces/'+select.value+'/archives/'+memoryArchive.value+'/exports/self-authored-text.zip';
   exportButton.disabled=true;
   status.textContent=lang==='de'?'ZIP-Datei wird erstellt.':'Preparing ZIP file.';
   try {
     const blob=await api(path);
-    if(generation!==timelineLoad) return;
+    if(activeExport!==request) return;
     const link=document.createElement('a');
     const url=URL.createObjectURL(blob);
     try {
@@ -89,8 +105,10 @@ exportButton?.addEventListener('click',async()=>{
     } finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}
     status.textContent=lang==='de'?'Download gestartet.':'Download started.';
   } catch(error) {
-    if(generation===timelineLoad) status.textContent=error.message;
-  } finally {if(generation===timelineLoad) exportButton.disabled=false;}
+    if(activeExport===request) status.textContent=error.message;
+  } finally {
+    if(activeExport===request) {activeExport=null;exportButton.disabled=false;}
+  }
 });
 function addReadControl(item, entry) {
   const button=document.createElement('button'), body=document.createElement('p');
@@ -133,7 +151,12 @@ function addReadControl(item, entry) {
   });
   item.append(' ',button,body);
 }
-window.addEventListener('pagehide',clearTimeline);
+function resetSearch() {
+  searchTerm='';
+  searchForm.reset();
+  clearSearchButton.hidden=true;
+}
+window.addEventListener('pagehide',()=>{resetSearch();cancelExport();clearTimeline();});
 window.addEventListener('pageshow',event=>{
   if(event.persisted) refresh(select.value).catch(error=>{status.textContent=error.message;});
 });
@@ -144,10 +167,12 @@ async function loadTimeline(append=false) {
   const generation=++timelineLoad;
   moreMemories.disabled=true;
   try {
-    const url='workspaces/'+select.value+'/archives/'+id+'/timeline';
-    const page=await api(url+(append?'?cursor='+encodeURIComponent(nextMemoryPage):''));
+    const root='workspaces/'+select.value+'/archives/'+id;
+    const page=searchTerm
+      ? await api(root+'/search',{q:searchTerm,...(append?{cursor:nextMemoryPage}:{})})
+      : await api(root+'/timeline'+(append?'?cursor='+encodeURIComponent(nextMemoryPage):''));
     if(generation!==timelineLoad) return;
-    if(exportButton) exportButton.disabled=false;
+    if(exportButton && !activeExport) exportButton.disabled=false;
     for(const entry of page.items) {
       const item=document.createElement('li');
       const year=entry.occurredStart?.slice(0,4);
@@ -158,7 +183,11 @@ async function loadTimeline(append=false) {
     }
     nextMemoryPage=page.nextCursor;
     moreMemories.hidden=!nextMemoryPage;
-    emptyTimeline.hidden=timeline.childElementCount>0;
+    const shown=timeline.childElementCount;
+    emptyTimeline.hidden=!!searchTerm || shown>0;
+    if(searchTerm) searchSummary.textContent=lang==='de'
+      ? (shown?shown+' Treffer für „'+searchTerm+'“ angezeigt.':'Keine passenden Titel für „'+searchTerm+'“.')
+      : (shown?shown+' '+(shown===1?'match':'matches')+' shown for “'+searchTerm+'”.':'No matching titles for “'+searchTerm+'”.');
   } catch(error) {
     if(generation===timelineLoad) {clearTimeline();throw error;}
   } finally {if(generation===timelineLoad) moreMemories.disabled=false;}
@@ -171,6 +200,21 @@ function clearDraft() {
 }
 memoryArchive.addEventListener('change',()=>{
   clearDraft();
+  resetSearch();
+  cancelExport();
+  loadTimeline().catch(error=>{status.textContent=error.message;});
+});
+searchForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  searchTerm=searchForm.elements.q.value.trim();
+  clearSearchButton.hidden=!searchTerm;
+  status.textContent='';
+  loadTimeline().catch(error=>{status.textContent=error.message;});
+});
+clearSearchButton.addEventListener('click',()=>{
+  resetSearch();
+  status.textContent='';
+  searchForm.elements.q.focus();
   loadTimeline().catch(error=>{status.textContent=error.message;});
 });
 moreMemories.addEventListener('click',()=>loadTimeline(true).catch(error=>{status.textContent=error.message;}));
@@ -205,6 +249,7 @@ handle(memoryForm,async()=>{
 });
 select.addEventListener('change',()=>{
   clearDraft();
+  resetSearch();
   lastUpload=undefined;
   checkUpload.disabled=true;
   status.textContent='';

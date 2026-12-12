@@ -137,6 +137,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/archives/{archiveId}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search visible memory titles in one archive
+         * @description Read-only literal substring search using Unicode case folding. Results follow timeline order. Send the same trimmed, NFC-normalized query on subsequent pages. Browser sessions require the CSRF header.
+         */
+        post: operations["searchMemoryTitles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/archives/{archiveId}/memories/{memoryId}/perspectives/{perspectiveId}/body": {
         parameters: {
             query?: never;
@@ -298,6 +321,10 @@ export interface components {
             /** Format: date */
             occurredEnd: string;
         });
+        MemoryPage: {
+            items: components["schemas"]["MemorySummary"][];
+            nextCursor: string | null;
+        };
         MemorySummary: {
             id: components["schemas"]["Id"];
             workspaceId: components["schemas"]["Id"];
@@ -648,13 +675,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        items: components["schemas"]["MemorySummary"][];
-                        nextCursor: string | null;
-                    };
+                    "application/json": components["schemas"]["MemoryPage"];
                 };
             };
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    searchMemoryTitles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                archiveId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Nonblank title fragment without C0 control characters or unpaired surrogates. */
+                    q: string;
+                    /** @default 25 */
+                    limit?: number;
+                    cursor?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Authorized matching summaries in chronological order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

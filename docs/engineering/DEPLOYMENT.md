@@ -1,5 +1,9 @@
 # Deployment and operations plan
 
+On the prepared Windows host choose a local destination under the intended user's control. `python -B tools/read_text_archive.py FILE.zip --restore NEW_DIRECTORY` writes `source.zip`, `archive.sqlite3` and `viewer/` in a privately staged directory, then renames it into place. A handled failure discards staging. Retry with the same unused destination. A successful destination is preserved on repeat. Abrupt process termination can leave private staging in the selected parent. The source package can be restored again to a fresh directory. [Recovery evidence](../review/m2-text-restore.txt)
+
+For a downloaded v1 text selection, run `python -B tools/read_text_archive.py FILE.zip` from the checkout. Add `--viewer NEW_DIRECTORY` to regenerate the two offline pages under an existing writable parent. Verification and rendering use local Python and the checked-in template. The source ZIP remains available for another run. [Offline procedure and limits](../review/m2-offline-text.txt)
+
 The [local runner](../../tools/run_private_archive.py) starts temporary PostgreSQL, Keycloak, SeaweedFS, NestJS and a browser client on loopback. It restricts its temporary Windows directory to the operator and SYSTEM and creates fresh credentials. Browser cookies are HttpOnly and SameSite=Lax. See the [README](../../README.md) for commands.
 
 The API receives `LEGASEE_S3_PORT`, bucket-scoped `LEGASEE_S3_WRITER_ID` and `LEGASEE_S3_WRITER_SECRET`, plus `LEGASEE_INTAKE_PUBLIC_KEY`. The disposable supervisor initializes the quarantine bucket. With a public service identity supplied, the supervisor initializes only the bucket and provisions a scoped broker database login and a quarantine reader. In the default demo the supervisor discards its disposable private key at startup. The explicit single-profile reader fixture generates its key using the broker initializer instead. In test mode the supervisor also performs independent byte comparison.
@@ -16,7 +20,7 @@ Migration 009 adds disposable export tickets under forced row-level security. Th
 
 ## Dedicated local validation service
 
-Use two standard local Windows accounts, each with a loaded profile. Run the operator and API in the first. Run the broker from a trusted checkout and pinned dependencies accessible to the second account. The broker needs its own pinned Node toolchain, Python, the local Go compiler and the API's locked dependencies. The automated disposable fixture uses one profile. Two-account acceptance is pending on this host.
+Use two standard local Windows accounts, each with a loaded profile. Run the operator and API in the first. Run the broker from a trusted checkout and pinned dependencies accessible to the second account. The broker needs its own pinned Node toolchain, Python, the local Go compiler and the API's locked dependencies. The automated disposable fixture uses one profile. The two-account WAV validation run passed here on 2026-12-11, including restart, missing key and revocation. [Execution record](../review/m1-key-custody.txt)
 
 1. In the broker account run `python -B tools/validation_service.py init` once. It creates a new, ACL-restricted `%LOCALAPPDATA%/legasee-art/validation-keys` directory with a CurrentUser-protected v1 key and a public `identity.json`. Initialization refuses to overwrite an existing directory. Transfer only the public descriptor to the operator.
 2. As operator, start `python -B tools/run_private_archive.py demo --broker-identity PATH_TO_PUBLIC_IDENTITY`. It checks that the SIDs differ and prints a temporary configuration path and the operator SID. The configuration contains disposable read and broker-login credentials and is readable by the broker.

@@ -1,6 +1,6 @@
 # Repository instructions
 
-Status: M1 local synthetic implementation in progress. Read [README.md](README.md) and [MASTER_PROMPT.md](MASTER_PROMPT.md) before changing this repository.
+Status: M2 local synthetic implementation in progress under the [G1 project decision](docs/review/g1-owner-decision.txt). Read [README.md](README.md) and [MASTER_PROMPT.md](MASTER_PROMPT.md) before changing this repository.
 
 ## Non-negotiable product invariants
 

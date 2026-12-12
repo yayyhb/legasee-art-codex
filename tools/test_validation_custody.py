@@ -1,5 +1,6 @@
 """D-11 acceptance with a broker-side terminal and disposable operator-side uploads."""
 import argparse
+import _winapi
 import base64
 from contextlib import contextmanager
 import hashlib
@@ -89,6 +90,31 @@ def profile_key(sid):
     if not profile.is_absolute() or not profile.drive.endswith(":"):
         raise RuntimeError("Custody test requires a local Windows profile")
     return profile/"AppData/Local/legasee-art/validation-keys"/KEY_NAME
+
+
+def windows_read_error(path):
+    """Return the native file-open error, or zero if the caller can open it."""
+    # Allow other readers, writers and deletion. This probe requests read
+    # access and never reads key bytes, even if a key ACL is misconfigured.
+    share_read_write_delete = 1 | 2 | 4
+    try:
+        handle = _winapi.CreateFile(str(path), _winapi.GENERIC_READ, share_read_write_delete,
+                                    0, _winapi.OPEN_EXISTING, 0, 0)
+    except OSError as error:
+        return error.winerror
+    _winapi.CloseHandle(handle)
+    return 0
+
+
+def check_file_probe_controls(sample):
+    if windows_read_error(sample) != 0 or windows_read_error(sample.with_suffix(".missing")) != 2:
+        raise RuntimeError("Readable or missing file misclassified by key ACL probe")
+    exclusive = _winapi.CreateFile(str(sample), _winapi.GENERIC_READ, 0, 0, _winapi.OPEN_EXISTING, 0, 0)
+    try:
+        if windows_read_error(sample) != 32:  # ERROR_SHARING_VIOLATION
+            raise RuntimeError("Sharing violation misclassified by key ACL probe")
+    finally:
+        _winapi.CloseHandle(exclusive)
 
 
 def run_step(config_path, operator_sid, phase, fixture):
@@ -200,6 +226,7 @@ def check_fixture_boundaries(root, config_path, sid):
     sample_dir.mkdir()
     sample = sample_dir/KEY_NAME
     sample.write_bytes(b"synthetic ACL sample")
+    check_file_probe_controls(sample)
     verify_key_permissions(sample_dir, sid)
     acl(sample, "/grant", "*S-1-1-0:(R)")
     try:
@@ -237,12 +264,9 @@ def verify_custody(mode, work, node, config, origin, issuer, users, sql):
         ready = wait_for(reply/"ready.json", config_path, timeout=600)
         if ready["challenge"] != challenge or probe_access(challenge, ready["canary"]) != "denied":
             raise RuntimeError("Cross-account DPAPI denial was not established")
-        try:
-            with profile_key(sid).open("rb"):
-                raise RuntimeError("Operator can open the broker key")
-        except PermissionError as err:
-            if err.winerror != 5:
-                raise
+        open_error = windows_read_error(profile_key(sid))
+        if open_error != _winapi.ERROR_ACCESS_DENIED:
+            raise RuntimeError(f"Expected Windows access denial on broker key (received {open_error})")
         print("PASS operator key-file read denied and broker DPAPI canary rejected", flush=True)
 
     def execute(phase):

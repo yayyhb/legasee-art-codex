@@ -4,6 +4,12 @@ Status: canonical model, partially implemented on PostgreSQL 18.7. [Migration 00
 
 ## Conventions and boundaries
 
+Offline text recovery uses a local SQLite database with `user_version=1`. Its `archive` row records the source export ID, export timestamp, locale and ZIP digest. Each ordered `memory` links to its archive. Each `perspective` links to its memory, source author and manual-entry provenance. The source author ID has meaning only within that export. The importer runs its inserts in one transaction. This on-disk recovery schema is independent of the application PostgreSQL schema. [Implementation and schema](../../tools/restore_text_workspace.py)
+
+The offline WF-11 reader joins the exported memory, perspective, author and provenance records by their export-local IDs. The source database and its permissions are outside the offline operation. The existing v1 records supply the full input for regeneration. [Text archive verification](../review/m2-offline-text.txt)
+
+WF-04 title search reads `memory.title` through the same forced row policies and scoped perspective join as the timeline. The server applies the title predicate before its page limit. PostgreSQL's built-in `pg_unicode_fast` collation supplies Unicode case folding in the UTF-8 fixture, including when the cluster uses the C locale. The operation reads existing rows and stores no search history. Deployment and rollback require only the API and local client. The database and portable package schemas need no migration. [WF-04 evidence](../review/m1-title-search.txt)
+
 Migration 006 creates one private `malware_screening` row per new quarantine job in the upload transaction. Each attempt references the original authority snapshot. Exclusive claims and a separate lease fence retries. A terminal finding stores the daily signature version and a digest over all three signature files together with one outbox event. Earlier uploads receive no inferred scan evidence. The API has no access to the screening table. [Migration 006](../../services/api/migrations/006_malware_screening.sql)
 
 [Migration 002](../../services/api/migrations/002_quarantine.sql) adds restricted media resources and upload sessions. Tenant-scoped foreign keys bind each session to its media resource and archive. Forced RLS checks the uploader and both resources. Writes lock the current account, membership, workspace, archive and existing asset against concurrent revocation. A private trigger serializes quota reservations across controllers in the workspace.

@@ -40,7 +40,7 @@ readable test configuration and a broadly readable dummy key. A separately
 generated, unassigned RSA key from the service initializer could be
 unwrapped under its creating profile.
 
-Two-account execution pending
+Two-account procedure and status on 2026-12-03
 
   python -B tools/run_private_archive.py custody-test --broker-identity PUBLIC_IDENTITY
 
@@ -50,11 +50,74 @@ the broker's registered key file and a DPAPI denial for the unused test key
 under the API/operator profile. The provisioned archive key stays under
 broker custody. Each side writes only in its own profile.
 
-The host check found no enabled Legasee service account and the operator
+The 2026-12-03 host check found no enabled Legasee service account and the operator
 confirmed that a separate test account was unavailable. The real two-account
-startup, key-file denial and cross-account unwrap denial remain unverified.
+startup, key-file denial and cross-account unwrap denial were then unverified.
 Rotation, offline recovery and authorized promotion require later evidence.
 This increment uses the existing HTTP contract, database and export formats.
+
+Host preparation | 2026-12-10 | WF-02, D-11
+
+Codex verified that the dedicated local account is enabled, has a registered
+Windows profile, has a different SID from the operator and is outside the
+local Administrators group. The operator prepared a local transfer with
+read and execute permissions for that account. The transfer contains the
+broker code and runtime dependencies. The custodian generates its private
+key inside its own profile on first use.
+
+The package checker passed. The pinned Node and FFmpeg installation markers,
+FFmpeg binary digest, Python 3.14.2 and Go 1.26.4 were checked. npm ci
+installed the locked production dependencies from the local cache. Windows
+tar extracted the verified ZIP. The packaged interpreter loaded the broker
+modules, the Node dependencies loaded, and the launcher refused execution
+under the operator identity. These checks cover installation preparation.
+
+The broker then initialized its key under the dedicated account and
+published its public descriptor. In the first two-account run both
+profiles passed their DPAPI positive controls. The operator received a
+decryption denial on the broker's separately generated disposable key.
+Python's file open reported errno 13 on the provisioned key file and did
+not preserve the native Windows code expected by the fixture. The runner
+stopped at that assertion before any browser uploads.
+
+The corrected operator probe requests a Windows read handle and closes
+an unexpected success without reading any bytes. A separate run under
+the actual operator observed native error 5 on the broker's key. Synthetic
+controls produced success on a readable file, error 2 on a missing file
+and error 32 on an exclusively open file. Only error 5 satisfies the
+key-file denial assertion.
+
+Two-account execution | 2026-12-11 | WF-02, D-11
+
+Codex ran custody-test with the operator and the dedicated standard account
+on the local Windows host. The broker used its existing profile key. At
+15:23:59 UTC the operator recorded both required denials in the same run.
+Opening the broker's key file for reading returned Windows error 5. DPAPI
+rejected the disposable broker key under the operator profile. Each
+profile's own decryption control succeeded.
+
+At 15:24:45 UTC the authenticated browser and API confirmed a matching
+PCM result for the first WAV. At 15:25:12 UTC a fresh service process
+completed the second WAV. Both uploads stayed in quarantine. The broker
+verified the same SHA-256 digest of its protected key after every phase.
+
+For the third WAV, a process with the genuine public descriptor and an
+empty key location refused startup. It created no key and left the job
+queued with zero attempts and no verdict. After membership suspension
+the uploader received HTTP 404. The next process cancelled the job at
+zero attempts. The source remained quarantined. The database held exactly
+two validation-completed events and two jobs with PCM decode recipe 1.
+
+The runner reported the final missing-key and revocation check at
+15:25:31 UTC and exited with code 0 at 15:25:34 UTC. This verifies the
+local two-account WAV validation workflow. Separate-profile reading of
+private text, malware screening, authorized promotion, key rotation and
+recovery still require their own evidence.
+
+Codex also reran custody-fixture with the corrected native file probe.
+The readable, missing and sharing-violation controls passed. The fixture
+rejected overbroad permissions, verified the restart, missing-key and
+revocation checks, and exited with code 0.
 
 Review locations
   tools/test_validation_custody.py

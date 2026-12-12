@@ -1,5 +1,13 @@
 # Test strategy and acceptance evidence
 
+For WF-11 / T-16 run `python -B tools/test_read_text_archive.py -v` and `python -B tools/run_private_archive.py test`. Recovery tests check stored texts, package identity, provenance, Windows file permissions, concurrent attempts and rollback midway through import. The browser fixture downloads the actual ZIP and opens the pages generated from the committed database with networking and JavaScript disabled. [Text recovery checks](../review/m2-text-restore.txt)
+
+Run `python -B tools/test_read_text_archive.py --browser` on the prepared host to exercise the same offline browser checks on a generated ZIP independently of PostgreSQL and the identity service.
+
+Run `python -B tools/test_read_text_archive.py -v` for the offline WF-11 checks. The cases include empty and 256-text selections, conflicting references, inaccurate dates and hashes, damaged ZIPs and an occupied output directory. The integration fixture checks a rebuilt viewer using the authenticated browser's actual download. [M2 test record](../review/m2-offline-text.txt)
+
+The WF-04 title search cases exercise literal Unicode fragments, scoped cursors, hidden children and current membership on later pages. The browser fixture submits by keyboard, switches language with an active search and restores the complete timeline. [Title search execution record](../review/m1-title-search.txt)
+
 The [text export fixture](../../tools/test_text_export.py) independently reads ZIP entries, verifies their SHA-256 values and checks scope, entity references, provenance and exact text. The browser test opens both downloaded offline pages with networking and JavaScript disabled. [WF-11 execution record](../review/m1-text-export.txt)
 
 The same fixture exercises owner full-text delivery, a wrong resource chain, an invalid authentication tag, a missing disposable key, and revocation followed by reinstatement before execution or delivery. Browser coverage includes explicitly opening and closing text. [Owner read evidence](../review/m1-memory-read.txt)
@@ -16,7 +24,7 @@ The [PCM decode record](../review/m1-pcm-decode.txt) covers the WF-02 full-track
 
 ## Test environments and fixtures
 
-The [custody test](../../tools/test_validation_custody.py) exercises WF-02 and D-11. Its one-profile mode checks restart continuity, refusal of a missing key, cancellation after revocation, and rejection of an overbroad configuration ACL. Its dedicated-account mode additionally probes the key-file ACL and cross-profile decryption. [Execution record](../review/m1-key-custody.txt)
+The [custody test](../../tools/test_validation_custody.py) exercises WF-02 and D-11. Its one-profile mode checks restart continuity, refusal of a missing key, cancellation after revocation, and rejection of an overbroad configuration ACL. The dedicated-account run on 2026-12-11 verified those upload outcomes across service restarts and confirmed both a native access denial on the key file and a cross-profile DPAPI denial on a disposable test key. [Execution record](../review/m1-key-custody.txt)
 
 The [Windows media sandbox fixture](../../tools/test_media_sandbox.py) checks file, process, memory and time boundaries on the actual host. The same loopback listener must be reachable by its control process and unreachable from the worker. After these checks, a separate executable evaluates a narrow PCM WAV format. Read the [host evidence](../review/m1-media-sandbox.txt) for the observed network outcome and limits.
 

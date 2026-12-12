@@ -56,13 +56,36 @@ export async function timeline(db:PoolClient,actor:string,w:string,archiveId:str
   await archiveScope(db,archiveId);
   if(Object.keys(query).some(k=>k!=='limit' && k!=='cursor')) return invalid();
   const limit=query.limit===undefined?25:Number(query.limit);
-  if((query.limit!==undefined && typeof query.limit!=='string') || !Number.isInteger(limit) || limit<1 || limit>100) return invalid();
-  const scope=w+'/archives/'+archiveId+'/timeline';
-  const last=readCursor(actor,scope,query.cursor,'date');
+  if(query.limit!==undefined && typeof query.limit!=='string') return invalid();
+  return memoryPage(db,actor,w,archiveId,limit,query.cursor);
+}
+
+export async function searchMemoryTitles(db:PoolClient,actor:string,w:string,archiveId:string,body:unknown) {
+  await archiveScope(db,archiveId);
+  const {q,limit=25,cursor:token}=obj(body,['q','limit','cursor']);
+  if(typeof q!=='string' || [...q].length>200 || /[\u0000-\u001f\ud800-\udfff]/u.test(q)) return invalid();
+  const term=q.trim().normalize('NFC');
+  if(!term) return invalid();
+  return memoryPage(db,actor,w,archiveId,limit,token,term);
+}
+
+async function memoryPage(db:PoolClient,actor:string,w:string,archiveId:string,limit:unknown,token:unknown,term?:string) {
+  if(typeof limit!=='number' || !Number.isInteger(limit) || limit<1 || limit>100) return invalid();
+  const scope=w+'/archives/'+archiveId+(term===undefined?'/timeline':'/search/'+term);
+  const last=readCursor(actor,scope,token,'date');
   const sort="coalesce(m.occurred_start,DATE '9999-12-31'),m.resource_id";
-  const after=last?' AND ('+sort+')>($4::date,$5::uuid)':'';
-  const rows=(await db.query(summaries+after+' ORDER BY '+sort+' LIMIT $3',
-    last?[w,archiveId,limit+1,last.stamp,last.id]:[w,archiveId,limit+1])).rows;
+  const params:unknown[]=[w,archiveId,limit+1];
+  let where='';
+  if(last) {
+    where+=' AND ('+sort+')>($4::date,$5::uuid)';
+    params.push(last.stamp,last.id);
+  }
+  if(term!==undefined) {
+    const position=params.push(term);
+    where+=' AND strpos(casefold(normalize(m.title) COLLATE pg_catalog.pg_unicode_fast),'+
+      'casefold($'+position+'::text COLLATE pg_catalog.pg_unicode_fast))>0';
+  }
+  const rows=(await db.query(summaries+where+' ORDER BY '+sort+' LIMIT $3',params)).rows;
   const items=rows.slice(0,limit), tail=items.at(-1);
   return {items,nextCursor:rows.length>limit?cursor(actor,scope,tail.occurredStart ?? '9999-12-31',tail.id):null};
 }

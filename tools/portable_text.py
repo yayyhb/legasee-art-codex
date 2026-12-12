@@ -22,10 +22,14 @@ README = """legasee-portable/1
 Entpacke die ZIP-Datei und öffne viewer/index.html. Die Leseansicht funktioniert offline.
 Diese Kopie enthält die freigegebenen eigenen Texterinnerungen des gewählten Archivs.
 Wer die Datei besitzt, kann die Texte lesen. Ein späterer Rechteentzug erreicht diese Kopie nicht.
+Mit einer lokalen legasee.art-Installation kannst du die ZIP-Datei prüfen und beide Leseseiten neu erstellen.
+Führe im Projektordner "python -B tools/read_text_archive.py DATEI.zip --viewer NEUER_ORDNER" aus.
 
 Extract the ZIP and open viewer/index.html. The viewer works offline.
 This copy contains the authorized self-authored text memories in the selected archive.
 Anyone holding the file can read the texts. Later revocation cannot recall this copy.
+With a local legasee.art checkout you can verify the ZIP and rebuild both viewer pages.
+From the project directory run "python -B tools/read_text_archive.py FILE.zip --viewer NEW_DIRECTORY --lang en".
 """
 
 
@@ -97,7 +101,7 @@ def build(title, items, locale):
                   locale=locale,timezones=["UTC"],entities=entities,files=files,relationships=relationships,
                   omissions=[dict(category="other_archive_content",reason="outside_selected_scope")],
                   viewer=dict(entryPoint="viewer/index.html",offline=True,playbackFormats=[]),
-                  producer=dict(application="legasee.art",version="0.5.0",schemaVersion="1",mediaRecipes=[]),
+                  producer=dict(application="legasee.art",version="0.6.0",schemaVersion="1",mediaRecipes=[]),
                   integrity=dict(algorithm="SHA-256",checksums="checksums.sha256"))
     stream=BytesIO()
     with ZipFile(stream,"w",compression=ZIP_DEFLATED) as archive:

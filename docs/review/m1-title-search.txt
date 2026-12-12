@@ -1,0 +1,68 @@
+WF-04 | Private memory title search | 2026-12-07
+
+Entry gate G0. Local synthetic subset of REQ-05, REQ-11, REQ-19 and REQ-21.
+Implementation and automated check operator: Codex. G1 remains open.
+
+The archive controller can search memory titles from the timeline. Each
+page uses the active account, workspace membership, archive and memory
+row policies. A visible memory can appear with its perspective hidden.
+The API selects attribution only when the perspective is visible. The
+page limit and continuation token use the filtered rows in timeline order.
+
+The read-only POST carries the title fragment in JSON. PostgreSQL searches
+the existing titles using NFC normalization, Unicode case folding and
+literal substring matching. The term contributes to the cursor's HMAC
+alongside the actor, archive path and page position. Only the position
+and signature travel in the cursor. The API stores no query or search
+index and uses no key reader. Existing timelines, memory DTOs and portable
+schema version 1 remain compatible. Deploy or revert the API and local
+browser client together. The existing database needs no migration.
+
+Execution on the prepared Windows x64 workstation
+
+  python -B tools/run_private_archive.py test
+  redocly.cmd lint packages/contracts/private-archive.yaml
+  openapi-typescript.cmd packages/contracts/private-archive.yaml -o packages/contracts/private-archive.d.ts --check
+
+The archive integration command exercised headless Edge 158.0.4370.61,
+the browser gateway, OIDC sessions and PostgreSQL roles. The test matched
+a decomposed umlaut and the uppercase spelling of a title containing
+sharp S. Percent signs and underscores matched literally. Words found
+only in the encrypted body returned an empty page. The dated result
+preceded the undated result. Search also succeeded while the disposable
+reader key was unavailable. The browser gateway rejected a missing CSRF
+header before forwarding the search.
+
+After a memory was blocked, a previously issued continuation returned an
+empty page and the first page no longer offered a continuation. Suspending
+membership denied the next page. A same-workspace peer, an incorrect
+workspace and a blocked archive all received 404. A visible memory with a
+blocked perspective kept its title and returned null attribution. A cursor
+from a different term, route or archive returned 422. Read-only workspaces
+could search their remaining visible titles.
+
+The browser submitted a search by Enter and observed a POST with a query-free
+URL. Switching from English to German while filtering kept the term and
+translated the empty result. A German match displayed its visible count.
+Reset restored the timeline and returned keyboard focus to the search box.
+During a pending ZIP request the browser searched for an absent title.
+The results stayed empty and the offline ZIP still contained the memory.
+
+OpenAPI lint and the generated TypeScript contract check both passed.
+A strict TypeScript compilation compared all paths from the 0.5.0 types
+at 75e4e71 against the corresponding 0.6.0 paths. The original request
+and response types were assignable in both directions. Mobile hardware
+was outside this run.
+
+Scope still open
+
+People, place, tag and narrative search, larger-archive performance and
+manual screen-reader acceptance require further work. Media promotion and
+playback retain their existing scanner and key custody prerequisites.
+
+Review locations
+  services/api/src/memories.ts
+  services/api/local/page.js
+  services/api/local/browser-test.mjs
+  tools/test_manual_memory.py
+  packages/contracts/private-archive.yaml

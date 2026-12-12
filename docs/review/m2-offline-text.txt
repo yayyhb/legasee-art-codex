@@ -1,0 +1,56 @@
+WF-11 | Offline verification and regenerated text viewer | 2026-12-11
+
+Entry decision: G1 owner approval for local M2 development.
+Implementation and automated checks: Codex, Windows x64, Python 3.14.2.
+Scope: REQ-16 and the text subset of T-16. Synthetic inputs only.
+
+Run from the checkout:
+  python -B tools/read_text_archive.py legasee-texts.zip
+  python -B tools/read_text_archive.py legasee-texts.zip --viewer text-viewer --lang en
+
+The first command verifies the ZIP read-only. The second additionally
+publishes two linked pages to a new directory. German messages are the
+default. The rebuilt pages use the original entry language and link to
+the other language. The renderer escapes text and retains its language,
+attribution, approximate year or unknown date, and line breaks.
+
+The reader checks the version and selection, expected paths, per-file byte
+counts, ZIP reads, SHA-256 inventories, entity counts and references,
+manual-entry provenance and each verbatim text digest. It resolves
+references by local ID. It treats all bundled files as data and renders
+from the structured records using the trusted local HTML template. The
+reader prints neutral results and takes no network or database connection.
+Both pages are staged together before publication. An existing output
+directory, including one created by a previous run, is refused.
+
+The limits are 12 MiB for the ZIP (the existing producer's output bound),
+16 MiB for its expanded entries combined, 5 MiB per entry, 10 known files
+and up to 256 memories. An archive can be internally consistent even if its
+creator is unknown. Origin authentication requires independent evidence.
+The rebuilt directory holds readable private texts like the downloaded ZIP.
+
+  python -B tools/test_read_text_archive.py -v
+
+Four offline test groups passed. The cases covered empty and full-size
+selections, both locales, escaped text, Unicode, attribution, approximate
+and unknown dates, reordered entity arrays, independent regeneration,
+existing output and fourteen malformed-package cases. Changing a text and
+recalculating its file hashes still failed the separate provenance check.
+Each invalid input produced a neutral error, exit 1 and no viewer.
+
+  python -B tools/run_private_archive.py test
+
+The local archive integration test exited 0. An authenticated browser
+downloaded a generated ZIP. The independent ZIP consumer checked it,
+then the offline reader rebuilt its pages. A disconnected browser with
+JavaScript disabled opened both the exported and rebuilt viewers, followed
+the language link by keyboard and confirmed text, language, attribution and
+approximate year. It observed no remote requests. The same run exercised
+the existing authorization, revocation, source integrity and export retry
+checks. Positive isolated malware screening has its own acceptance test.
+
+Compatibility: the reader consumes the existing legasee-portable/1
+self_authored_texts profile. The HTTP contract, mobile DTOs, database and
+on-disk schema need no migration. Existing downloads remain readable.
+Workspace re-import, original media round-trip, physical-device and manual
+screen-reader acceptance remain open. G2 awaits separate review.

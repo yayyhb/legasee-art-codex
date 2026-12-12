@@ -5,7 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import type { Request, Response, NextFunction } from 'express';
 import { config, obj, Problem } from './protocol.js';
 import { identity } from './identity.js';
-import { createMemory, timeline } from './memories.js';
+import { createMemory, searchMemoryTitles, timeline } from './memories.js';
 import { exportTexts, readRecollection } from './memory-read.js';
 import { archive, createArchive, listArchives, me, newWorkspace, transaction, workspace } from './store.js';
 import { beginComplete, cancel, MAX_BYTES, persist, receive, reserve, uploadStatus } from './quarantine.js';
@@ -73,6 +73,13 @@ class PrivateApi {
   async timeline(@Req() req:Request) {
     const w=String(req.params.w);
     return transaction(await identity(req.headers.authorization),w,(db,actor)=>timeline(db,actor,w,String(req.params.id),req.query));
+  }
+  @Post('workspaces/:w/archives/:id/search')
+  @HttpCode(200)
+  async search(@Req() req:Request) {
+    const w=String(req.params.w);
+    return transaction(await identity(req.headers.authorization),w,(db,actor)=>
+      searchMemoryTitles(db,actor,w,String(req.params.id),req.body));
   }
   @Get('workspaces/:w/archives/:id/memories/:mid/perspectives/:pid/body')
   async recollection(@Req() req:Request) {

@@ -125,7 +125,7 @@ def check():
         if [record["id"] for record in records] != gates:
             errors.append("Gate records differ from the ordered roadmap gate IDs")
         roadmap_status = dict(re.findall(
-            r"^### (G\d) — [^\n]+\n\s*\n(NOT PASSED|PASSED)\b", roadmap_text, re.M
+            r"^### (G\d) — [^\n]+\n\s*\n(NOT PASSED|PASSED|APPROVED FOR DEVELOPMENT)\b", roadmap_text, re.M
         ))
         for record in records:
             gate, status = record["id"], record["status"]
@@ -133,22 +133,28 @@ def check():
                 errors.append(f"{gate} status differs from roadmap")
             if status == "NOT PASSED":
                 continue
-            if (gate, status) != ("G0", "PASSED"):
-                errors.append(f"Unsupported gate approval in the M0 package: {gate}")
+            if (gate, status) == ("G0", "PASSED"):
+                evidence = "docs/review/m0-review.txt"
+                heading = f'7. G0 assessment | {record.get("date")} | PASSED'
+            elif (gate, status) == ("G1", "APPROVED FOR DEVELOPMENT"):
+                evidence = "docs/review/g1-owner-decision.txt"
+                heading = f'G1 project decision | {record.get("date")} | APPROVED FOR DEVELOPMENT'
+                if record.get("technicalAcceptance") != "PARTIAL":
+                    errors.append("G1 project approval requires the documented technical acceptance status")
+            else:
+                errors.append(f"Unsupported gate decision: {gate} {status}")
                 continue
-            evidence = "docs/review/m0-review.txt"
             if (record.get("evidence") != evidence or not (ROOT / evidence).is_file()
                     or not all(record.get(k) for k in ("accountableOwner", "reviewer", "date", "scope"))):
-                errors.append("G0 approval requires accountable owner, reviewer, date, scope and local evidence")
+                errors.append(f"{gate} approval requires accountable owner, reviewer, date, scope and local evidence")
                 continue
             data = (ROOT / evidence).read_bytes()
-            heading = f'7. G0 assessment | {record["date"]} | PASSED'
             if (hashlib.sha256(data).hexdigest() != record.get("evidenceSha256")
                     or heading not in data.decode("utf-8").splitlines()):
-                errors.append("G0 evidence hash or dated assessment differs from the gate record")
+                errors.append(f"{gate} evidence hash or dated assessment differs from the gate record")
     else:
         errors.append("Traceability file missing")
-    checks.append("Traceability and roadmap agree; G0 approval needs dated evidence; G1-G5 have no approval")
+    checks.append("Roadmap and traceability agree on gate decisions and their dated evidence")
 
     if "G1" not in texts.get("README.md", "") or not (ROOT / "packages/contracts/private-archive.yaml").is_file():
         errors.append("Missing local M1 contract or release status")

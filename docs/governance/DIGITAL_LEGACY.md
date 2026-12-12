@@ -94,6 +94,10 @@ Server-side export storage is encrypted and expires under D-07. The extracted ar
 
 ## Round-trip and portability acceptance
 
+For the scoped text profile, a recipient can restore the source ZIP and its relational graph into a new local directory. The database preserves the exporting author's role and source recording time. The resulting copy is governed by local filesystem access. Import into a live application workspace and original-media round-trip remain open. [Offline text recovery](../review/m2-text-restore.txt)
+
+The local offline reader checks the v1 self-authored text selection and can rebuild the DE/EN pages from its linked records. It reads the ZIP without extracting its entries. A successful check establishes internal consistency. Independent evidence is needed to authenticate the source. [Reader and workflow](../../README.md#run-the-private-archive)
+
 For a synthetic archive containing uncertain dates, three perspectives, relationships, captions, an unsupported-original format and exclusions: export, verify hashes, disconnect network, open the viewer, inspect attribution and media, and re-import structured data into an empty isolated workspace. Compare original hashes, entity graph, uncertainty and provenance. Imported permissions default restricted; never automatically recreate live email invitations, public publications, successor activation or capsule releases. Preserve those configurations as historical data requiring explicit reconfirmation.
 
 The local text selection includes a versioned JSON Schema, offline HTML and an independent ZIP verifier. Other content types still require export and reader implementations. Migration tools must keep older exports readable; contract tests exercise schema v1 as the baseline. If a proprietary source cannot be previewed, preserve its original plus a clear explanation and available derivative.

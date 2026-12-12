@@ -1,0 +1,57 @@
+WF-11 | Restore a portable text selection locally | 2026-12-12
+
+Entry: G1 owner approval for local synthetic M2 development.
+Scope: REQ-16, partial T-16. Implementation and automated checks: Codex.
+Environment: local Windows x64, pinned Python 3.14.2 and bundled SQLite 3.50.4.
+
+  python -B tools/read_text_archive.py FILE.zip --restore NEW_DIRECTORY
+
+The recipient chooses a new directory under a local writable parent.
+Verification and import use the same bounded input bytes. The importer
+keeps that ZIP as source.zip and checks its byte-for-byte readback. The
+archive.sqlite3 file records its SHA-256, export ID and export time.
+The database retains the export-local IDs, memory order, approximate or
+unknown dates, verbatim Unicode bodies, claim type, language, source author
+role, manual-entry provenance, recording time and original text digest.
+
+The importer writes those records in a transaction, closes the database,
+opens it read-only and compares the joined records to the verified input.
+It renders the DE/EN pages in viewer/ from the committed rows. The
+directory becomes visible at the chosen path after all writes succeed.
+The source ZIP and the database are readable offline by someone with
+filesystem access. The source author identifies the package's exporting
+account. The importer creates no application account, membership, grant,
+publication or capsule. An independently supplied ZIP has no authenticated
+link to a live account.
+
+  python -B tools/test_read_text_archive.py -v
+
+Six offline test groups passed on the standalone rerun. Both an empty
+archive and 256 texts of 2,000 characters were restored. Two competing
+imports into one destination produced one success. The stored ZIP matched
+the input bytes. An independent SQL query resolved both reordered source
+perspectives to the correct memories, bodies, timestamps, authors and
+digests. An extra grant field produced no authority in the database.
+Replacing the bundled HTML did not change the restored text or template.
+An injected SQLite failure on the second provenance row left no published
+directory. A retry succeeded. Invalid ZIP data produced no workspace.
+
+The Windows ACL check inspected the output directory and all descendants.
+The test initially rejected the Windows OWNER RIGHTS principal. The
+corrected check verifies the actual owner of each object and permits only
+that user, owner rights, SYSTEM and local Administrators. Local filesystem
+behavior on other hosts and network shares requires separate evidence.
+
+  python -B tools/test_read_text_archive.py --browser
+
+The standalone browser check exited 0 with a producer-generated v1 ZIP.
+Using the normal restore command, it opened the original, rebuilt and
+database-backed pages with JavaScript and networking disabled. Each page
+showed the source title, body, original language, attribution and year.
+The German-to-English keyboard navigation worked and the browser observed
+no network requests.
+
+The portable ZIP stays at schema v1 and the local database uses SQLite
+user_version 1. Application PostgreSQL, the HTTP API and mobile clients
+need no migration. Import into a running shared workspace, media recovery
+and physical-device acceptance remain open. G2 awaits separate review.

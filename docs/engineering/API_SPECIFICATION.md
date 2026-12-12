@@ -2,7 +2,9 @@
 
 Malware screening is internal to the broker. The public upload DTO still reports the quarantine phase and optional format verdict. A client cannot submit a scan receipt or obtain file bytes from a scan result. This increment requires no mobile or offline schema migration. [Screening scope](../review/m1-malware-screening.txt)
 
-The [local OpenAPI 3.1 contract](../../packages/contracts/private-archive.yaml) describes six account/archive operations, five quarantine upload operations and two memory operations with DE/EN problem responses. The larger surface below remains the target. DATABASE owns entity/state names; SECURITY_PRIVACY owns effective rights.
+The [local OpenAPI 3.1 contract](../../packages/contracts/private-archive.yaml) describes the implemented account, private archive, upload, memory, search and text export operations with DE/EN problem responses. The larger surface below remains the target. DATABASE owns entity/state names; SECURITY_PRIVACY owns effective rights.
+
+Version 0.6.0 adds read-only POST `/v1/workspaces/{workspaceId}/archives/{archiveId}/search`. Send a nonblank `q` of up to 200 Unicode code points in JSON, optionally with an integer `limit` (1–100, default 25) and a `cursor` from the same search. Title matching uses a Unicode case-folded literal substring. Send the original query when paging. Leading/trailing whitespace and canonical Unicode equivalents are accepted. Each response uses the timeline page DTO. An invalid query or mismatched cursor yields 422, a hidden archive yields 404. The browser gateway requires the session CSRF header and matching origin. Mobile callers can adopt the new route independently. [WF-04 contract checks](../review/m1-title-search.txt)
 
 In the local 0.5.0 contract, POST to the archive's `memories` collection creates the memory and the initial perspective atomically. Send `title`, `datePrecision` and `perspective: {body, language}`. For `year`, send the first and last date of the same year. For `unknown`, omit both bounds or send null. The server assigns the author from the verified session and records the claim as a recollection. GET on the archive's `timeline` returns summaries ordered by year and then ID with undated entries last. Each summary has a `perspective` field containing authorized attribution metadata or null. Both operations omit the sealed text. The additive GET path `memories/{memoryId}/perspectives/{perspectiveId}/body` under the same archive returns verbatim text in a JSON `body` field. Clients should fetch on explicit open and discard the response on close. It uses no-store, 401 for a closed identity session, 404 for a hidden path and 503 for unavailable key service or integrity failure. The first scoped export is available below. Physical-device acceptance remains open.
 
@@ -11,6 +13,10 @@ Completing an upload also queues its validation inside the quarantine transactio
 ## Transport and identity
 
 GET `/v1/workspaces/{workspaceId}/archives/{archiveId}/exports/self-authored-text.zip` returns the controller's current own-text selection as a no-store ZIP attachment. A changed scope requires a fresh request. Missing authority returns 404, an unavailable reader returns 503, and a selection above the local 256-memory limit returns 413. Accept-Language selects the initial offline viewer. Browser sessions also require their CSRF header for this download. The route and package profile are additive. Existing mobile JSON DTOs remain compatible.
+
+Offline verification consumes the same v1 ZIP contract after download. It resolves export-local references and uses the manifest locale for the first rebuilt page. Older v1 downloads use the same command. [Offline consumer](../../tools/read_text_archive.py)
+
+The local `--restore` option consumes the same download and preserves its source bytes. It runs after delivery, uses no HTTP endpoint and requires no mobile client or portable schema migration. [Offline restore contract](../review/m2-text-restore.txt)
 
 Base prefix `/v1`. JSON UTF-8 except upload bytes and streaming media. Private workspace paths start `/v1/workspaces/{workspaceId}` (abbreviated **W** in tables). All IDs are UUIDs; resource IDs match subtype resource_id. OIDC authorization code + PKCE is proposed for mobile; web uses a secure server session/BFF with CSRF protection. No tokens in URL/query/localStorage. Final identity provider is D-02. Nonpublic endpoints require an active verified account and active workspace membership plus capabilities; staff routes additionally require the named valid StaffRole and step-up authentication.
 
@@ -59,7 +65,7 @@ Codes: `VALIDATION_ERROR` 422, `UNAUTHENTICATED` 401, `FORBIDDEN` 403, `NOT_FOUN
 | POST W`/people/{personId}/self-claims` | proof workflow reference → case | Self-claim applicant; no name/email-only matching |
 | POST W`/relationships` | fromPersonId,toPersonId,type,sourceId?,confidence → Relationship | `edit` on involved people, visible source; no grant side effect |
 | GET W`/archives/{archiveId}/timeline` | range?,personId?,cursor → Memory summaries | `view` on each memory and disclosed linked labels |
-| GET W`/archives/{archiveId}/search` | q,type?,cursor → permitted results | Search metadata/text only within current rights |
+| POST W`/archives/{archiveId}/search` | JSON q,limit?,cursor? → permitted memory summaries | Local title search. Wider metadata/text search remains proposed |
 | POST W`/archives/{archiveId}/memories` | MemoryInput → Memory | `contribute`; restricted by default |
 | GET/PATCH W`/memories/{memoryId}` | → Memory / MemoryInput → Memory | `view` / `edit`; optimistic version |
 | POST W`/memories/{memoryId}/perspectives` | PerspectiveInput → Perspective | `contribute`; author/controller creator; restricted |

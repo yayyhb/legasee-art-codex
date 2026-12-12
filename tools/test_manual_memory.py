@@ -31,6 +31,48 @@ def verify_read_fences(sql, workspace, actor, archive, memory, perspective):
     print("PASS read request denied after block and restore before execution or delivery; single consumption",flush=True)
 
 
+def verify_title_search(owner, peer, root, other_root, peer_root, wrong_root, dated, undated, timeline_cursor, sql):
+    search=root+"/search"
+    empty={"items":[],"nextCursor":None}
+    assert owner.send(owner.origin+"/client/api/v1/"+search,"POST",b'{"q":"fixture"}',
+                      {"Origin":owner.origin,"Content-Type":"application/json"})[0]==403
+    page=owner.api(search,{"q":"fixture","limit":1})
+    assert page["items"]==[dated] and page["nextCursor"]
+    following={"q":" fixture ","cursor":page["nextCursor"]}
+    assert owner.api(search,following)=={"items":[undated],"nextCursor":None}
+    assert owner.api(search,{"q":"Schilderung"})==empty  # Body-only match.
+    for bad in ({}, {"q":" "}, {"q":"a"*201}, {"q":"a\0b"}, {"q":"\ud800"}, {"q":["year"]},
+                {"q":"fixture","limit":"1"}, {"q":"fixture","limit":101}, {"q":"fixture","extra":True},
+                {"q":"year","cursor":page["nextCursor"]}, {"q":"fixture","cursor":timeline_cursor}):
+        assert owner.api(search,bad,status=422,lang="de")["code"]=="VALIDATION_ERROR"
+    owner.api(root+"/timeline?cursor="+quote(page["nextCursor"]),status=422)
+    owner.api(other_root+"/search",following,status=422)
+    peer.api(peer_root+"/search",following,status=422)
+    peer.api(search,following,status=404)
+    owner.api(wrong_root+"/search",{"q":"fixture"},status=404)
+
+    sample=owner.api(other_root+"/memories",{"title":"Straße_100% · A\u0308hre","datePrecision":"unknown",
+                     "perspective":{"language":"de","body":"Synthetic."}},status=201)
+    for term in ("STRASSE", "_100%", "ÄHRE"):
+        assert owner.api(other_root+"/search",{"q":term})=={"items":[sample],"nextCursor":None}
+    for literal in ("%","_","ÄHRE"):
+        assert owner.api(search,{"q":literal})==empty
+
+    sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{undated['id']}';")
+    try:
+        assert owner.api(search,following)==empty
+        assert owner.api(search,{"q":"fixture","limit":1})=={"items":[dated],"nextCursor":None}
+    finally:
+        sql(f"UPDATE legasee.resource SET state='active' WHERE id='{undated['id']}';")
+    member=f"workspace_id='{dated['workspaceId']}' AND account_id='{dated['perspective']['authorAccountId']}'"
+    sql(f"UPDATE legasee.workspace_member SET state='suspended' WHERE {member};")
+    try:
+        owner.api(search,following,status=404)
+    finally:
+        sql(f"UPDATE legasee.workspace_member SET state='active' WHERE {member};")
+    print("PASS literal Unicode title search, policy-filtered pagination and revocation",flush=True)
+
+
 def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_archive, sql, check_memory, missing_read_key):
     root=f"workspaces/{workspace}/archives/{archive}"
     create=root+"/memories"
@@ -61,6 +103,7 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     sql(f"UPDATE legasee.perspective SET body_box=decode('{box}','hex') WHERE resource_id='{perspective}';")
     with missing_read_key():
         assert owner.api(read,status=503)["code"]=="PROVIDER_UNAVAILABLE"
+        assert owner.api(root+"/search",{"q":"year"})=={"items":[row],"nextCursor":None}
     assert owner.api(read)=={"body":text}
     assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{perspective}' AND event_type='memory.read_failed_v1';")=="2"
     assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{perspective}' AND event_type='memory.read_sealed_v1';")=="2"
@@ -88,6 +131,9 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     owner.api(f"workspaces/{other}/archives/{second}/timeline"+cursor,status=422)
     empty_manifest,_=inspect_zip(fetch_export(owner,f"workspaces/{other}/archives/{second}"),"en")
     assert empty_manifest["entities"]["memories"]["count"]==0 and empty_manifest["entities"]["authors"]["count"]==0
+    verify_title_search(owner,peer,root,f"workspaces/{other}/archives/{second}",
+                        f"workspaces/{workspace}/archives/{peer_archive}",f"workspaces/{other_workspace}/archives/{archive}",
+                        row,unknown_row,page["nextCursor"],sql)
 
     before=sql("SELECT count(*) FROM legasee.resource;")
     sql("ALTER TABLE legasee.outbox_event ADD CONSTRAINT fixture_memory_failure CHECK(event_type<>'memory.created') NOT VALID;")
@@ -99,6 +145,7 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     assert all(b"Year fixture" not in v for v in hidden_perspective.values())
     owner.api(read,status=404)
     assert owner.api(timeline)["items"][0]=={**row,"perspective":None}
+    assert owner.api(root+"/search",{"q":"year"})=={"items":[{**row,"perspective":None}],"nextCursor":None}
     owner.api(create,dated,key,404)
     owner.api(create,{**dated,"title":"Changed"},key,404)
     sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{memory}';")
@@ -111,11 +158,13 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     assert owner.api(undated_read)=={"body":text}
     owner.api(create,unknown,status=403)
     assert owner.api(timeline)["items"]==[unknown_row]
+    assert owner.api(root+"/search",{"q":"fixture"})=={"items":[unknown_row],"nextCursor":None}
     sql(f"UPDATE legasee.workspace SET state='active' WHERE id='{workspace}';")
     sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{archive}';")
     fetch_export(owner,root,404)
     owner.api(undated_read,status=404)
     owner.api(timeline,status=404)
+    owner.api(root+"/search",{"q":"fixture"},status=404)
     owner.api(create,unknown,status=404)
     # Bind the real test owner's issuer and subject before assuming the API role.
     # The undated memory is still active; only its ancestor blocks these rows.

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
-  "date": "2026-12-06",
-  "status": "M1 in progress; local WF-01 archive, WF-02 intake and canonical PCM decode, WF-04 self-authored memories, and WF-11 scoped text export subsets verified; G1-G5 NOT PASSED",
+  "date": "2026-12-12",
+  "status": "G1 project approval granted for local synthetic M2 development. Technical G1 acceptance is partial. G2-G5 NOT PASSED.",
   "requirements": [
     {
       "id": "REQ-01",
@@ -63,7 +63,7 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-02 INTAKE AND CANONICAL PCM DECODE SUBSETS",
-      "testedScope": "Authenticated one-part upload, quota, encrypted byte readback and retries. Browser tests recorded private decode evidence only for a matching WAV. Isolated FFmpeg decoded the complete canonical PCM track at both size limits. Legacy results, unsupported inputs, failed attempts and scope changes carry no new proof. Screening queue, retry exhaustion and fail-closed behavior verified locally. Successful isolated scanning, dedicated-account acceptance, promotion, derivatives and multipart remain open.",
+      "testedScope": "Authenticated one-part upload, quota, encrypted byte readback and retries. Browser tests recorded private decode evidence only for a matching WAV. Isolated FFmpeg decoded the complete canonical PCM track at both size limits. Legacy results, unsupported inputs, failed attempts and scope changes carry no new proof. Screening queue, retry exhaustion and fail-closed behavior verified locally. Two Windows accounts verified WAV validation across a broker restart, missing-key refusal and cancellation after revocation. Successful isolated scanning, promotion, derivatives and multipart remain open.",
       "evidence": "docs/review/m1-quarantine.txt",
       "additionalEvidence": [
         "docs/review/m1-media-sandbox.txt",
@@ -109,8 +109,11 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-04 SUBSET",
-      "testedScope": "Private timeline with year or unknown precision, stable scoped pagination and masking of blocked memories or perspectives. Search, filters and metadata revisions remain open.",
-      "evidence": "docs/review/m1-manual-memory.txt"
+      "testedScope": "Private timeline with year or unknown precision and scoped pagination. Literal Unicode title search applies current archive, membership and child policies before paging. Other metadata search, filters and revisions remain open.",
+      "evidence": "docs/review/m1-manual-memory.txt",
+      "additionalEvidence": [
+        "docs/review/m1-title-search.txt"
+      ]
     },
     {
       "id": "REQ-06",
@@ -231,12 +234,13 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01 AND WF-04 AND WF-11 TEXT SUBSETS",
-      "testedScope": "Restricted creator-only resources, same-workspace denial and rechecked reads/replay. Timeline, direct database reads and creation replay honor current ancestor and perspective access. Body delivery checks the full path and rejects a request after revocation and reinstatement. Export admission, execution and download require the current scope for every included object.",
+      "testedScope": "Restricted creator-only resources, same-workspace denial and rechecked reads/replay. Timeline, direct database reads and creation replay honor current ancestor and perspective access. Body delivery checks the full path and rejects a request after revocation and reinstatement. Export admission, execution and download require the current scope for every included object. Title search masks blocked rows before computing continuation and rechecks membership on each page.",
       "evidence": "docs/review/m1-private-archive.txt",
       "additionalEvidence": [
         "docs/review/m1-manual-memory.txt",
         "docs/review/m1-memory-read.txt",
-        "docs/review/m1-text-export.txt"
+        "docs/review/m1-text-export.txt",
+        "docs/review/m1-title-search.txt"
       ]
     },
     {
@@ -335,8 +339,12 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-11 TEXT SUBSET",
-      "testedScope": "Portable ZIP of self-authored text, versioned manifest, SHA-256 checksums, local references and offline German/English HTML. Complete archive export with original media and re-import remain open.",
-      "evidence": "docs/review/m1-text-export.txt"
+      "testedScope": "Portable ZIP of self-authored text, versioned manifest, SHA-256 checksums, local references and offline German/English HTML. The offline reader verified text archives and rebuilt their viewers. Local SQLite restore preserved source ZIP bytes, attribution, provenance and dates, rejected competing writes and discarded a partial import. Live workspace re-import and full archive export with original media remain open.",
+      "evidence": "docs/review/m1-text-export.txt",
+      "additionalEvidence": [
+        "docs/review/m2-offline-text.txt",
+        "docs/review/m2-text-restore.txt"
+      ]
     },
     {
       "id": "REQ-17",
@@ -404,12 +412,13 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01 AND WF-04 AND WF-11 TEXT SUBSETS",
-      "testedScope": "Reference client language switch and localized API errors. DE/EN memory forms, language switch with a draft, and localized timeline attribution. Explicit read and close controls exercised in German and English. The two offline text viewers and their download controls support German and English.",
+      "testedScope": "Reference client language switch and localized API errors. DE/EN memory forms, language switch with a draft, and localized timeline attribution. Explicit read and close controls exercised in German and English. The two offline text viewers and their download controls support German and English. Active title searches retain their term across a DE/EN switch and display localized results.",
       "evidence": "docs/review/m1-private-archive.txt",
       "additionalEvidence": [
         "docs/review/m1-manual-memory.txt",
         "docs/review/m1-memory-read.txt",
-        "docs/review/m1-text-export.txt"
+        "docs/review/m1-text-export.txt",
+        "docs/review/m1-title-search.txt"
       ]
     },
     {
@@ -459,13 +468,14 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01 AND WF-04 AND WF-11 TEXT SUBSETS",
-      "testedScope": "Keyboard sign-in, labelled archive forms and visible/readable status in the reference client. Labelled memory controls, keyboard save and announced success in the reference browser. Screen-reader and device acceptance remain open. Keyboard read and close exercised in the reference browser. The browser triggered the download and switched offline viewer language by keyboard.",
+      "testedScope": "Keyboard sign-in, labelled archive forms and visible/readable status in the reference client. Labelled memory controls, keyboard save and announced success in the reference browser. Screen-reader and device acceptance remain open. Keyboard read and close exercised in the reference browser. The browser triggered the download and switched offline viewer language by keyboard. The keyboard search and reset controls support results and empty states, with focus restored after reset.",
       "evidence": "docs/review/m1-private-archive.txt",
       "additionalEvidence": [
         "docs/review/m1-validation.txt",
         "docs/review/m1-manual-memory.txt",
         "docs/review/m1-memory-read.txt",
-        "docs/review/m1-text-export.txt"
+        "docs/review/m1-text-export.txt",
+        "docs/review/m1-title-search.txt"
       ]
     },
     {
@@ -485,8 +495,8 @@
         "docs/product/ROADMAP.md"
       ],
       "implementationStatus": "PARTIAL",
-      "testStatus": "PASSED FOR LOCAL WINDOWS WORKER AND ONE-PROFILE CUSTODY SUBSETS",
-      "testedScope": "LPAC scope, profile write denials, broker-only and peer-file read denials. One-profile custody checks reject broad configuration and key permissions. Two-account key-file and DPAPI denials still require the dedicated host test. A missing DPAPI key or invalid authentication tag produced no text. Only the single-profile reader was exercised.",
+      "testStatus": "PASSED FOR LOCAL WINDOWS WORKER AND ONE- AND TWO-PROFILE VALIDATION CUSTODY SUBSETS",
+      "testedScope": "LPAC scope, profile write denials, broker-only and peer-file read denials. One-profile custody checks reject broad configuration and key permissions. The dedicated Windows test verified error 5 on the broker key file and a cross-profile DPAPI denial on a disposable key. Both profiles passed their decryption controls. A missing DPAPI key or invalid authentication tag produced no text. Only the single-profile reader was exercised.",
       "evidence": "docs/review/m1-media-sandbox.txt",
       "additionalEvidence": [
         "docs/review/m1-validation.txt",
@@ -515,7 +525,7 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01, WF-02 AND WF-04 AND WF-11 TEXT SUBSETS",
-      "testedScope": "Clean bootstrap, concurrent idempotent writes, outbox/enqueue rollback, exclusive validation leases, retry exhaustion, stale attempts and scope changes, plus process, memory and CPU/wall limits on the isolated Windows fixture. Integrated tests also covered source integrity failure, verdict rollback, retry and delivery after scope changes. Browser uploads were verified across separate service processes with the same protected key. A missing key left the job unclaimed. Separate screening leases and atomic receipt/outbox commits were exercised. A concurrent block invalidated a delayed test detection. Expired signatures stopped polling before another broker invocation. Concurrent memory submission committed once. An outbox failure rolled back both resources. Expired and previously consumed read tickets cannot yield a body. Revocation between admission, execution and delivery invalidates the response. A stale export snapshot prevents delivery after revocation and reinstatement.",
+      "testedScope": "Clean bootstrap, concurrent idempotent writes, outbox/enqueue rollback, exclusive validation leases, retry exhaustion, stale attempts and scope changes, plus process, memory and CPU/wall limits on the isolated Windows fixture. Integrated tests also covered source integrity failure, verdict rollback, retry and delivery after scope changes. With a dedicated Windows broker, two browser WAV uploads produced two verdict events across a restart with the same protected key. A missing key left the third job unclaimed. Revocation cancelled it at zero attempts and the uploader received HTTP 404. Separate screening leases and atomic receipt/outbox commits were exercised. A concurrent block invalidated a delayed test detection. Expired signatures stopped polling before another broker invocation. Concurrent memory submission committed once. An outbox failure rolled back both resources. Expired and previously consumed read tickets cannot yield a body. Revocation between admission, execution and delivery invalidates the response. A stale export snapshot prevents delivery after revocation and reinstatement.",
       "evidence": "docs/review/m1-quarantine.txt",
       "additionalEvidence": [
         "docs/review/m1-private-archive.txt",
@@ -563,7 +573,14 @@
     },
     {
       "id": "G1",
-      "status": "NOT PASSED"
+      "status": "APPROVED FOR DEVELOPMENT",
+      "technicalAcceptance": "PARTIAL",
+      "date": "2026-12-11",
+      "scope": "Local synthetic M2 development within the existing EUR 0 external service budget",
+      "accountableOwner": "Requesting product owner",
+      "reviewer": "Requesting product owner, explicit G1 project decision",
+      "evidence": "docs/review/g1-owner-decision.txt",
+      "evidenceSha256": "3d038e026075aefcd1a816cff582ef363d393b47e2969b42aff3fa060de21703"
     },
     {
       "id": "G2",

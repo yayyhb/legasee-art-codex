@@ -47,6 +47,10 @@ function page(lang,s) {
   <p id="memory-note">${lang==='de'?'Dein Text wird verschlüsselt gespeichert. In der Zeitleiste siehst du Titel, Jahr und Urheberschaft.':'Your text is stored encrypted. The timeline shows the title, year and authorship.'}</p>
   <button>${lang==='de'?'Erinnerung speichern':'Save memory'}</button></form></section>
   <section aria-labelledby="timeline-heading"><h2 id="timeline-heading">${lang==='de'?'Zeitleiste':'Timeline'}</h2>
+  <form id="title-search" method="post" role="search"><label>${lang==='de'?'Erinnerungstitel durchsuchen':'Search memory titles'} <input name="q" type="search" maxlength="200" autocomplete="off" disabled></label>
+  <button type="submit" disabled>${lang==='de'?'Suchen':'Search'}</button>
+  <button type="button" id="clear-search" hidden>${lang==='de'?'Alle Erinnerungen anzeigen':'Show all memories'}</button></form>
+  <p id="search-summary" aria-live="polite" aria-atomic="true"></p>
   <p id="timeline-empty" hidden>${lang==='de'?'Noch keine Erinnerungen in diesem Archiv.':'No memories in this archive yet.'}</p>
   <ol id="timeline" data-reader="${process.env.LEGASEE_MEMORY_READ==='1'?'on':'off'}"></ol><button id="more-memories" type="button" hidden>${lang==='de'?'Weitere Erinnerungen laden':'Load more memories'}</button></section>
   ${process.env.LEGASEE_MEMORY_READ==='1'?`<p id="export-note">${lang==='de'?'Die ZIP-Datei enthält deine eigenen Texterinnerungen aus dem gewählten Archiv. Wer die Datei hat, kann die Texte offline lesen.':'The ZIP contains your own text memories from the selected archive. Anyone with the file can read the texts offline.'}</p>
@@ -61,7 +65,7 @@ async function body(req,limit=8192,binary=false) {
   const data=Buffer.concat(chunks,bytes);
   return binary?data:data.toString('utf8');
 }
-const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36}(?:\/(?:uploads|memories(?:\/[a-f0-9-]{36}\/perspectives\/[a-f0-9-]{36}\/body)?|timeline|exports\/self-authored-text\.zip))?)?|\/uploads\/[a-f0-9-]{36}(?:\/parts\/1|\/complete)?)?)?)$/;
+const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36}(?:\/(?:uploads|memories(?:\/[a-f0-9-]{36}\/perspectives\/[a-f0-9-]{36}\/body)?|timeline|search|exports\/self-authored-text\.zip))?)?|\/uploads\/[a-f0-9-]{36}(?:\/parts\/1|\/complete)?)?)?)$/;
 http.createServer(async(req,res)=>{
   const lang = req.headers['accept-language']?.startsWith('en')?'en':'de';
   const fail=(n)=>{res.statusCode=n; res.end(lang==='de'?'Anfrage nicht verfügbar':'Request unavailable');};
@@ -134,7 +138,7 @@ http.createServer(async(req,res)=>{
     const timeout=textExport?50000:upstream.endsWith('/body')?16000:8000;
     const r=await fetch(api+upstream+url.search,{method:req.method,headers,body:data,redirect:'error',signal:AbortSignal.timeout(timeout)});
     const responseBody=Buffer.from(await r.arrayBuffer());
-    if((textExport || upstream.endsWith('/body')) && (sessions.get(id)!==s || s.until<=Date.now())) {
+    if((textExport || upstream.endsWith('/body') || upstream.endsWith('/search')) && (sessions.get(id)!==s || s.until<=Date.now())) {
       responseBody.fill(0);
       return fail(401);
     }

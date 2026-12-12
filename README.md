@@ -2,9 +2,9 @@
 
 **One life. Many perspectives.** / **Ein Leben. Viele Perspektiven.**
 
-Specification baseline 1.0 · **M1 in progress, 2026-12-06.** A synthetic account can sign in, create a private archive for a living person, upload a file to encrypted quarantine and add a self-authored text memory to a private timeline.
+Specification baseline 1.0 · **M2 local development, 2026-12-12.** A synthetic account can sign in, create a private archive for a living person, upload a file to encrypted quarantine and add and find self-authored memories in a private timeline.
 
-This repository contains the 15 agreed development documents, a package checker, M0 decision evidence and tools for installing the local development environment. **G0 passed on 2026-12-02 for local M1 development using synthetic data and EUR 0 in external services.** Product acceptance starts at G1. [G0 assessment](docs/review/m0-review.txt)
+The product owner granted G1 project approval on 2026-12-11 for continued local development with synthetic data. Technical G1 acceptance remains partial. The G0 scope sets the external service budget at EUR 0. [G1 decision and open checks](docs/review/g1-owner-decision.txt) · [G0 assessment](docs/review/m0-review.txt)
 
 ## Start in Codex
 
@@ -28,7 +28,21 @@ Set two **disposable test passwords** at the hidden prompts. Open the printed lo
 
 Under **Write a memory** / **Erinnerung festhalten**, select your archive, enter a title, your recollection and optionally an approximate year. The private timeline lists memories in year order and puts undated entries last. It shows authorship when the perspective is visible. The service encrypts the submitted text. To read your original text in the single-profile synthetic demo, start `tools/run_private_archive.py demo --fixture-reader` with the same Python interpreter. Select **Schilderung lesen** or **Read recollection** next to its title. Closing the text removes it from the page. A dedicated service can also handle reads as described in the deployment guide. [Memory intake](docs/review/m1-manual-memory.txt) · [Owner read evidence](docs/review/m1-memory-read.txt)
 
-With the reader attached, select **Eigene Texte als ZIP herunterladen** or **Download my texts as ZIP** under the timeline. Extract the ZIP and open `viewer/index.html`. It includes the verbatim texts, their attribution and approximate dates, structured JSON and SHA-256 checksums. Anyone with the downloaded file can read it. The local text-only selection supports up to 256 memories per archive. [Export evidence](docs/review/m1-text-export.txt)
+Under **Erinnerungstitel durchsuchen** or **Search memory titles**, enter part of a title and press Enter. The timeline shows matching titles from the selected archive in date order. **Alle Erinnerungen anzeigen** or **Show all memories** returns to the full timeline. Title search also works with the text reader offline. [Search evidence](docs/review/m1-title-search.txt)
+
+With the reader attached, select **Eigene Texte als ZIP herunterladen** or **Download my texts as ZIP** under the timeline. The download includes the archive's eligible texts even when a title search is active. Extract the ZIP and open `viewer/index.html`. It includes the verbatim texts, their attribution and approximate dates, structured JSON and SHA-256 checksums. Anyone with the downloaded file can read it. The local text-only selection supports up to 256 memories per archive. [Export evidence](docs/review/m1-text-export.txt)
+
+To check a downloaded text archive offline, run the following command from this checkout. Supply the actual ZIP path. Omit `--viewer text-viewer` for verification alone or use a new directory name to rebuild both pages. Open `text-viewer/index.html` to read the result. Add `--lang en` for English messages. Python's standard library suffices. The checks verify consistency within the archive. Establishing its origin requires independent evidence. [Offline text archive checks](docs/review/m2-offline-text.txt)
+
+```powershell
+& "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/read_text_archive.py legasee-texts.zip --viewer text-viewer
+```
+
+To restore the texts into a fresh offline workspace, run the command below with a new folder name in an existing local directory. Open `recovered-texts/viewer/index.html` when it finishes. The folder contains the exact source ZIP, a SQLite database with the texts and their original attribution and dates, and the two viewer pages. It holds a readable local copy. Restoration creates no account or sharing grants in the application. [Recovery checks](docs/review/m2-text-restore.txt)
+
+```powershell
+& "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/read_text_archive.py legasee-texts.zip --restore recovered-texts
+```
 
 Select the destination archive, choose a generated file of 1 byte to 1 MiB and submit it to quarantine. After an interrupted transfer, selecting the same file and destination again in the same tab resumes the session. The status shows when the bytes have reached SeaweedFS. Closing the demo discards its temporary database and objects. A separately provisioned service keeps its key in its own profile.
 
@@ -38,7 +52,7 @@ Each completed upload queues a private validation job. With a validation service
 
 New uploads also queue an independent malware check. Run `python -B tools/run_private_archive.py screening-test` on a prepared Windows host to require a real ClamAV result for a generated WAV. On this workstation the restricted process encountered a Windows loader denial. Original promotion remains closed. [Scanner setup and acceptance](docs/engineering/DEPLOYMENT.md#local-malware-screening)
 
-Run `python -B tools/run_private_archive.py custody-fixture` to exercise a service restart, missing wrapping key and membership revocation with disposable browser uploads in one Windows profile. The separate `custody-test` command requires the public descriptor from the broker account and tests cross-account key access. [Two-account acceptance](docs/engineering/DEPLOYMENT.md#two-account-acceptance)
+Run `python -B tools/run_private_archive.py custody-fixture` to exercise a service restart, missing wrapping key and membership revocation with disposable browser uploads in one Windows profile. The separate `custody-test` command requires the public descriptor from the broker account and passed on this Windows host with two accounts on 2026-12-11. [Execution record](docs/review/m1-key-custody.txt) and [two-account procedure](docs/engineering/DEPLOYMENT.md#two-account-acceptance)
 
 On the prepared Windows x64 workstation, run the separate media sandbox check with the command below. It builds two local executables using the installed Go 1.26.4 standard library. It exercises Windows isolation, verifies generated WAV headers and uses the pinned FFmpeg build to compare every decoded PCM sample by SHA-256. [Decoder evidence](docs/review/m1-pcm-decode.txt) [Host test and scope](docs/review/m1-media-sandbox.txt)
 

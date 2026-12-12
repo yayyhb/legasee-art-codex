@@ -1,0 +1,27 @@
+G1 project decision | 2026-12-11 | APPROVED FOR DEVELOPMENT
+
+Accountable owner and decision reviewer: the requesting product owner.
+The owner explicitly granted G1 project approval and instructed Codex to
+continue implementation after reviewing the two-account test result and
+the outstanding technical work. Codex recorded the decision.
+
+Scope: proceed to M2 development on the local Windows x64 environment,
+using synthetic data and the existing zero external service budget.
+Reviewed baseline: working tree based on 75e4e71, including the private
+title search and corrected Windows key-access probe.
+
+Evidence available at the decision:
+  docs/review/m1-private-archive.txt
+  docs/review/m1-key-custody.txt
+  docs/review/m1-quarantine.txt
+  docs/review/m1-malware-screening.txt
+  docs/review/m1-text-export.txt
+
+The two-account WAV validation, key denial, restart and revocation tests
+passed. The scoped text export has browser and offline evidence. Technical
+G1 acceptance remains partial. Outstanding work includes a successful
+isolated malware scan, authorized original promotion, playback and export
+with matching original hashes, and key rotation and recovery. The G1
+criteria in ROADMAP.md remain the verification checklist, including
+identity recovery and dependency/license review. Keep unverified media
+quarantined. G2 and subsequent release decisions require separate review.
