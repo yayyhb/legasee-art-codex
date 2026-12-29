@@ -7,7 +7,7 @@ from portable_text import digest
 
 SCHEMA = """
 PRAGMA foreign_keys=ON;
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 CREATE TABLE archive (
     id TEXT PRIMARY KEY CHECK(id='archive-1'), title TEXT NOT NULL,
     locale TEXT NOT NULL CHECK(locale IN ('de','en')), export_id TEXT NOT NULL,
@@ -33,6 +33,10 @@ CREATE TABLE provenance (
     perspective_id TEXT PRIMARY KEY REFERENCES perspective(id),
     acquisition TEXT NOT NULL CHECK(acquisition='manual_entry'),
     recorded_at TEXT NOT NULL, body_sha256 TEXT NOT NULL
+) STRICT;
+CREATE TABLE answer_question (
+    perspective_id TEXT PRIMARY KEY REFERENCES perspective(id), prompt_id TEXT NOT NULL,
+    de TEXT NOT NULL, en TEXT NOT NULL
 ) STRICT;
 """
 
@@ -69,11 +73,19 @@ def restore_workspace(staging, archive):
                     (:perspectiveId,:id,:authorId,:claimType,:language,:body)""", item)
                 db.execute("""INSERT INTO provenance VALUES
                     (:perspectiveId,:acquisition,:recordedAt,:bodySha256)""", item)
+                if "questionPrompt" in item:
+                    db.execute("INSERT INTO answer_question VALUES (:perspectiveId,:id,:de,:en)",
+                               {"perspectiveId": item["perspectiveId"], **item["questionPrompt"]})
 
     # Read the committed database independently before publishing it and rendering its rows.
     with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
         rows = [dict(row) for row in db.execute(READ_BACK)]
-        if rows != archive.items or db.execute("PRAGMA foreign_key_check").fetchone() is not None:
+        questions = {row["perspective_id"]: dict(id=row["prompt_id"], de=row["de"], en=row["en"])
+                     for row in db.execute("SELECT * FROM answer_question")}
+        for row in rows:
+            if row["perspectiveId"] in questions:
+                row["questionPrompt"] = questions.pop(row["perspectiveId"])
+        if questions or rows != archive.items or db.execute("PRAGMA foreign_key_check").fetchone() is not None:
             raise ValueError("Restored records differ")
     return rows

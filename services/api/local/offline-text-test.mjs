@@ -22,9 +22,11 @@ export async function checkOfflineTextPages(browser, directory) {
       await page.goto(pathToFileURL(path.join(directory,location)).href);
       await page.getByRole('heading',{name:'Sommer <1984>',exact:true}).waitFor();
       await page.getByText('Ein synthetischer Text.',{exact:true}).waitFor();
+      await page.getByText('Welche Musik erinnert dich an einen bestimmten Moment?',{exact:true}).waitFor();
       await page.getByText(/Ungefähres Jahr 1984.*Vom exportierenden Konto verfasst/).waitFor();
       await page.getByRole('link',{name:'English'}).press('Enter');
       await page.getByText(/Approximate year 1984.*Written by the exporting account/).waitFor();
+      await page.getByText('What music reminds you of a particular moment?',{exact:true}).waitFor();
       await page.getByText('Ein synthetischer Text.',{exact:true}).waitFor();
       if(remote || await page.locator('.body').getAttribute('lang')!=='de') throw new Error('Offline text check failed');
     }

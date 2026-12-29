@@ -2,7 +2,7 @@
 
 **One life. Many perspectives.** / **Ein Leben. Viele Perspektiven.**
 
-Specification baseline 1.0 · **M2 local development, 2026-12-12.** A synthetic account can sign in, create a private archive for a living person, upload a file to encrypted quarantine and add and find self-authored memories in a private timeline.
+Specification baseline 1.0 · **M2 local development, 2026-12-16.** A synthetic account can sign in, create a private archive for a living person, upload a file to encrypted quarantine and add and find self-authored memories in a private timeline.
 
 The product owner granted G1 project approval on 2026-12-11 for continued local development with synthetic data. Technical G1 acceptance remains partial. The G0 scope sets the external service budget at EUR 0. [G1 decision and open checks](docs/review/g1-owner-decision.txt) · [G0 assessment](docs/review/m0-review.txt)
 
@@ -30,6 +30,12 @@ Under **Write a memory** / **Erinnerung festhalten**, select your archive, enter
 
 Under **Erinnerungstitel durchsuchen** or **Search memory titles**, enter part of a title and press Enter. The timeline shows matching titles from the selected archive in date order. **Alle Erinnerungen anzeigen** or **Show all memories** returns to the full timeline. Title search also works with the text reader offline. [Search evidence](docs/review/m1-title-search.txt)
 
+To find a period in the timeline, enter a start year, an end year or both under **Zeitraum (optional)** / **Year range (optional)** and submit the search. Both ends are inclusive. Select **Nur Erinnerungen ohne Jahresangabe** / **Only memories with an unknown year** to find undated entries. Either filter can be combined with a title fragment. [Year filter checks](docs/review/m2-year-search.txt)
+
+For a writing prompt, select **Lebensfrage anzeigen** or **Show a life question** in the memory form. Skip to another question or pause and keep writing freely. Saving while a question is visible links it to your private recollection. The timeline and the offline text archive show the question in the reader's chosen language and preserve your own words. [Life questions and acceptance tests](docs/review/m2-life-questions.txt)
+
+To find your answers, choose **Mit Lebensfrage** / **With a life question** in the timeline and press **Suchen** / **Search**. Choose **Ohne Lebensfrage** / **Without a life question** for free writing. **Textsprache** / **Text language** filters by the language you selected when saving your text. You can combine these filters with a title and year range. [Search and privacy checks](docs/review/m2-perspective-search.txt)
+
 With the reader attached, select **Eigene Texte als ZIP herunterladen** or **Download my texts as ZIP** under the timeline. The download includes the archive's eligible texts even when a title search is active. Extract the ZIP and open `viewer/index.html`. It includes the verbatim texts, their attribution and approximate dates, structured JSON and SHA-256 checksums. Anyone with the downloaded file can read it. The local text-only selection supports up to 256 memories per archive. [Export evidence](docs/review/m1-text-export.txt)
 
 To check a downloaded text archive offline, run the following command from this checkout. Supply the actual ZIP path. Omit `--viewer text-viewer` for verification alone or use a new directory name to rebuild both pages. Open `text-viewer/index.html` to read the result. Add `--lang en` for English messages. Python's standard library suffices. The checks verify consistency within the archive. Establishing its origin requires independent evidence. [Offline text archive checks](docs/review/m2-offline-text.txt)
@@ -44,9 +50,13 @@ To restore the texts into a fresh offline workspace, run the command below with 
 & "$env:LOCALAPPDATA/Python/pythoncore-3.14-64/python.exe" -B tools/read_text_archive.py legasee-texts.zip --restore recovered-texts
 ```
 
+After a ZIP download, select **Prüfsumme für diesen Download speichern** / **Save checksum for this download**. Keep the small `.sha256` file separately. Add `--checksum legasee-texts.zip.sha256` to either offline command to compare the selected ZIP with that exact download before opening or restoring its records. Use the checksum from the same download, even if a later export contains the same memories. [Download checksum checks](docs/review/m2-download-checksum.txt)
+
 Select the destination archive, choose a generated file of 1 byte to 1 MiB and submit it to quarantine. After an interrupted transfer, selecting the same file and destination again in the same tab resumes the session. The status shows when the bytes have reached SeaweedFS. Closing the demo discards its temporary database and objects. A separately provisioned service keeps its key in its own profile.
 
-Replace `demo` with `test` for the automated API and browser checks. Test mode generates its credentials, compiles the service, applies the migrations and uses the installed Edge or Chrome. The test compares the stored bytes with the original fixture. The browser test checks a canonical WAV and an unsupported file using a disposable DPAPI key. Promotion to private original storage, playback and full archive export with original media remain open at G1. [Toolchain setup](docs/engineering/DEPLOYMENT.md) · [API contract](packages/contracts/private-archive.yaml) · [WF-01 evidence](docs/review/m1-private-archive.txt) · [WF-02 intake evidence](docs/review/m1-quarantine.txt)
+Replace `demo` with `text-test` to exercise sign-in, the private timeline, search, text reading, export and recovery without starting SeaweedFS. This run omits uploads and media checks.
+
+Replace `demo` with `test` for the automated API and browser checks including uploads. Test mode generates its credentials, compiles the service, applies the migrations and uses the installed Edge or Chrome. The test compares the stored bytes with the original fixture. The browser test checks a canonical WAV and an unsupported file using a disposable DPAPI key. Promotion to private original storage, playback and full archive export with original media remain open at G1. [Toolchain setup](docs/engineering/DEPLOYMENT.md) · [API contract](packages/contracts/private-archive.yaml) · [WF-01 evidence](docs/review/m1-private-archive.txt) · [WF-02 intake evidence](docs/review/m1-quarantine.txt)
 
 Each completed upload queues a private validation job. With a validation service attached, use **Check last upload** or **Letzten Upload prüfen** to read the result. Both outcomes keep the file in quarantine. The default demo queues work. To attach a broker running under a separate Windows account, follow [local service setup](docs/engineering/DEPLOYMENT.md#dedicated-local-validation-service).
 

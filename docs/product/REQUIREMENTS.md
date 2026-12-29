@@ -63,9 +63,15 @@ Apple Photos/device picker and user-exported iCloud files are fallback paths, no
 
 ## WF-04 — event, perspective and life questions
 
+The local REQ-05 search can narrow results by the author's recorded text language and by whether a life question was linked at save time. Either filter requires access to the initial perspective. A hidden perspective qualifies for neither selection, even when its memory title remains visible. Turning off both filters restores the usual title and year search. [Perspective filter checks](../review/m2-perspective-search.txt)
+
+The local REQ-07 text flow offers three editorial life questions in German and English. Questions start closed. The author can skip, pause, resume or write freely. Only saving with a question displayed links it to their restricted perspective. Both translations travel with an authorized text export. Audio and video answers depend on ready private media. [WF-04 life questions](../review/m2-life-questions.txt)
+
 The local synthetic slice creates a restricted memory and one self-authored text perspective together. The creator chooses the text language and can supply an approximate year or leave the date unknown. The archive timeline displays authorized metadata and attribution. With a key service attached, the controller can explicitly open their own text. The service checks the complete archive path before opening the stored body and rechecks access before delivery. Ready-media links, revisions and multiple contributors remain open. [Local WF-04 record](../review/m1-manual-memory.txt)
 
 The controller can search the selected archive by a literal fragment of a memory title. Every page includes only currently visible matches, in timeline order. The query stays in the request body. Opening a recollection and exporting the archive remain separate actions. [Local title search](../review/m1-title-search.txt)
+
+The local REQ-05 search also accepts either or both inclusive year bounds, or a request for memories with an unknown year. The controller may combine these criteria with a title. Each page checks current access and applies all submitted criteria before counting out its results. [Year filter evidence](../review/m2-year-search.txt)
 
 Entry: `contribute` to an archive. Create an event/memory with approximate temporal range, uncertainty and linked people/media. Record the event separately from one or more `Perspective` entries, each with author account or documented historical attribution. Contributors can correct their own perspective; editors can annotate or restrict for safety but cannot silently rewrite another author's testimony. Version substantive text and retain attribution; lawful erasure can remove versions. Link conflicting accounts without claiming adjudicated truth. A question library offers optional prompts such as childhood memories, influences, achievements, music and messages for future generations. Answers are normal restricted perspective/media resources; skipping creates no missing-profile penalty. Exit: attributed, searchable, authorized accounts with no inferred factual certainty.
 
@@ -104,6 +110,8 @@ Visitors browse themes, chronology, title or editorial selections without popula
 Entry: an enabled consented feature, selected inputs and approved processor/cost boundary. Use deterministic guidance by default. AI output is a private suggestion linked to exact input versions, model/processor and consent record. User reviews and accepts into a separate derivative or annotation. Never accept invented facts, impersonation or rights decisions. Revocation cancels queued jobs and future processing and purges temporary inputs per policy; accepted derived edits are separately labeled and manageable. Exit: attributed suggestion/accepted derivative, or graceful fallback with all core functions intact. See AI_GUIDELINES.
 
 ## WF-11 — export, integrity and continuity
+
+The local REQ-16 text export lets the recipient keep a separate checksum of the delivered ZIP. When the recipient supplies that file for offline verification, viewer regeneration or recovery, the tool checks the exact ZIP bytes and the archive's internal structure before publishing output. [Download checksum evidence](../review/m2-download-checksum.txt)
 
 The local WF-11 text selection exports the initial self-authored perspectives of the current archive controller. It preserves their verbatim bodies, attribution, language, manual-entry provenance and date precision. Execution and delivery require the same current eligible selection. [Text export evidence](../review/m1-text-export.txt)
 

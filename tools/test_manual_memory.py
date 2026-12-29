@@ -31,6 +31,92 @@ def verify_read_fences(sql, workspace, actor, archive, memory, perspective):
     print("PASS read request denied after block and restore before execution or delivery; single consumption",flush=True)
 
 
+def verify_perspective_filters(owner, peer, root, other_root, tied, sql):
+    search = root + "/search"
+    empty = {"items": [], "nextCursor": None}
+    criteria = {"q": "Series", "years": {"from": 1984}, "language": "en", "hasQuestion": False}
+    assert owner.api(search, {**criteria, "language": "de"}) == empty
+    assert owner.api(search, {**criteria, "hasQuestion": True}) == empty
+    assert owner.api(search, {**criteria, "years": "unknown"}) == empty
+    assert owner.api(search, {**criteria, "q": "Missing"}) == empty
+    for field, values in (("language", [None, "", "fr", "EN", ["de"], False]),
+                          ("hasQuestion", [None, "false", 0, 1, [], {}])):
+        for value in values:
+            assert owner.api(search, {**criteria, field: value}, status=422)["code"] == "VALIDATION_ERROR"
+    first = owner.api(search, {**criteria, "limit": 1})
+    assert first["items"] == tied[:1] and first["nextCursor"]
+    token = first["nextCursor"]
+    following = {"cursor": token, "hasQuestion": False, "language": "en", "years": {"from": 1984}, "q": " Series "}
+    assert owner.api(search, following) == {"items": tied[1:], "nextCursor": None}
+    for field, changed in (("q", "Series B"), ("years", "unknown"), ("language", "de"), ("hasQuestion", True)):
+        owner.api(search, {**following, field: changed}, status=422)
+        owner.api(search, {k: v for k, v in following.items() if k != field}, status=422)
+    owner.api(other_root + "/search", following, status=422)
+    peer.api(search, following, status=404)
+    perspective = tied[1]["perspective"]["id"]
+    sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{perspective}';")
+    try:
+        assert owner.api(search, following) == empty
+        # A visible memory with a masked child must not become a free recollection.
+        for criteria in ({"hasQuestion": False}, {"language": "en"}):
+            page = owner.api(search, {**criteria, "q": "Series", "limit": 1})
+            assert page == {"items": tied[:1], "nextCursor": None}
+    finally:
+        sql(f"UPDATE legasee.resource SET state='active' WHERE id='{perspective}';")
+    print("PASS language and question filters, cursor binding and hidden perspectives", flush=True)
+
+
+def verify_year_filters(owner, peer, root, other_root, undated, sql):
+    search = root + "/search"
+    def dated(title, year):
+        return owner.api(root + "/memories", {
+            "title": title, "datePrecision": "year", "occurredStart": f"{year:04}-01-01",
+            "occurredEnd": f"{year:04}-12-31", "perspective": {"body": "Synthetic.", "language": "en"}
+        }, status=201)
+
+    first = dated("Boundary", 1)
+    tied = sorted((dated("Series A", 1984), dated("Series B", 1984)), key=lambda row: row["id"])
+    last = dated("Boundary", 9999)
+    verify_perspective_filters(owner, peer, root, other_root, tied, sql)
+    for criteria, expected in (
+        ({"years": {"from": 1, "to": 9999}}, [first, *tied, last]),
+        ({"years": {"to": 1}}, [first]), ({"years": {"from": 9999}}, [last]),
+        ({"years": {"from": 1985, "to": 9998}}, []), ({"years": "unknown"}, [undated]),
+        ({"years": {"from": 1}, "q": "series"}, tied), ({"years": "unknown", "q": "Series"}, []),
+    ):
+        assert owner.api(search, criteria) == {"items": expected, "nextCursor": None}
+
+    for years in (None, {}, [], "1984", True, {"from": True}, {"to": 1984.5}, {"from": 0},
+                  {"to": 10000}, {"from": "1984"}, {"from": 2, "to": 1}, {"unknown": True}):
+        assert owner.api(search, {"years": years}, status=422)["code"] == "VALIDATION_ERROR"
+    request = {"years": {"from": 1984, "to": 1984}, "q": "Series"}
+    page = owner.api(search, {**request, "limit": 1})
+    assert page["items"] == tied[:1] and page["nextCursor"]
+    token = page["nextCursor"]
+    following = {"q": " Series ", "years": {"to": 1984, "from": 1984}, "cursor": token}
+    assert owner.api(search, following) == {"items": tied[1:], "nextCursor": None}
+    for mismatch in ({"q": "Series"}, {"years": request["years"]}, {**request, "q": "Series A"},
+                     {**request, "years": {"from": 1984}}, {**request, "years": "unknown"}):
+        owner.api(search, {**mismatch, "cursor": token}, status=422)
+    owner.api(root + "/timeline?cursor=" + quote(token), status=422)
+    owner.api(other_root + "/search", following, status=422)
+    peer.api(search, following, status=404)
+    peer.api(other_root + "/search", request, status=404)
+    sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{tied[1]['id']}';")
+    try:
+        assert owner.api(search, following) == {"items": [], "nextCursor": None}
+        assert owner.api(search, {**request, "limit": 1}) == {"items": tied[:1], "nextCursor": None}
+    finally:
+        sql(f"UPDATE legasee.resource SET state='active' WHERE id='{tied[1]['id']}';")
+    member = f"workspace_id='{first['workspaceId']}' AND account_id='{first['perspective']['authorAccountId']}'"
+    sql(f"UPDATE legasee.workspace_member SET state='suspended' WHERE {member};")
+    try:
+        owner.api(search, following, status=404)
+    finally:
+        sql(f"UPDATE legasee.workspace_member SET state='active' WHERE {member};")
+    print("PASS inclusive year bounds, unknown dates, scoped pagination and revocation", flush=True)
+
+
 def verify_title_search(owner, peer, root, other_root, peer_root, wrong_root, dated, undated, timeline_cursor, sql):
     search=root+"/search"
     empty={"items":[],"nextCursor":None}
@@ -57,6 +143,7 @@ def verify_title_search(owner, peer, root, other_root, peer_root, wrong_root, da
         assert owner.api(other_root+"/search",{"q":term})=={"items":[sample],"nextCursor":None}
     for literal in ("%","_","ÄHRE"):
         assert owner.api(search,{"q":literal})==empty
+    verify_year_filters(owner, peer, other_root, root, sample, sql)
 
     sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{undated['id']}';")
     try:
@@ -79,7 +166,11 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     timeline=root+"/timeline"
     text="  Synthetische Schilderung\nmit Absatz und Umlaut ä.  "
     unknown={"title":"Undated fixture","datePrecision":"unknown","perspective":{"body":text,"language":"de"}}
-    dated={**unknown,"title":"Year fixture","datePrecision":"year","occurredStart":"1984-01-01","occurredEnd":"1984-12-31"}
+    catalogue = owner.api("question-prompts")["items"]
+    question = catalogue[0]
+    answer = {**unknown["perspective"], "questionPromptId": question["id"]}
+    dated={**unknown,"title":"Year fixture","datePrecision":"year","occurredStart":"1984-01-01","occurredEnd":"1984-12-31",
+           "perspective":answer}
     key=secrets.token_urlsafe(24)
     unknown_row=owner.api(create,unknown,status=201)
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -88,7 +179,28 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     row=rows[0]
     memory=row["id"]
     perspective=row["perspective"]["id"]
-    assert row["perspective"]=={"id":perspective,"authorAccountId":actor,"claimType":"recollection","language":"de"}
+    assert row["perspective"]=={"id":perspective,"authorAccountId":actor,"claimType":"recollection","language":"de",
+                                "questionPrompt":question}
+    assert "questionPrompt" not in unknown_row["perspective"]
+    owner.api(create,{**dated,"perspective":{**answer,"questionPromptId":catalogue[1]["id"]}},key,409)
+    for bad in (None, {}, "unknown-prompt", "A"*65):
+        owner.api(create,{**dated,"perspective":{**answer,"questionPromptId":bad}},status=422)
+    # Retiring an editorial version stops new answers. Existing answers and retries keep their context.
+    sql("""DO $$ BEGIN
+        UPDATE legasee.question_prompt SET en='Changed wording?' WHERE id='childhood-place-v1';
+        RAISE EXCEPTION 'Expected fixed wording';
+      EXCEPTION WHEN check_violation THEN NULL; END $$;""")
+    sql("UPDATE legasee.question_prompt SET enabled=false WHERE id='childhood-place-v1';")
+    try:
+        assert question not in owner.api("question-prompts")["items"]
+        owner.api(create,dated,status=422)
+        assert owner.api(create,dated,key,201)==row
+        assert owner.api(timeline)["items"][0]==row
+        assert owner.api(root+"/search",{"hasQuestion":True})=={"items":[row],"nextCursor":None}
+        assert owner.api(root+"/search",{"hasQuestion":False})=={"items":[unknown_row],"nextCursor":None}
+    finally:
+        sql("UPDATE legasee.question_prompt SET enabled=true WHERE id='childhood-place-v1';")
+    peer.api(create,dated,status=404)
     assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{memory}' AND event_type='memory.created';")=="1"
     box=sql(f"SELECT encode(body_box,'hex') FROM legasee.perspective WHERE resource_id='{perspective}';")
     check_memory(workspace=workspace,archive=archive,memory=memory,perspective=perspective,box=box,body=text)
@@ -104,6 +216,7 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     with missing_read_key():
         assert owner.api(read,status=503)["code"]=="PROVIDER_UNAVAILABLE"
         assert owner.api(root+"/search",{"q":"year"})=={"items":[row],"nextCursor":None}
+        assert owner.api(root+"/search",{"language":"de"})=={"items":[row,unknown_row],"nextCursor":None}
     assert owner.api(read)=={"body":text}
     assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{perspective}' AND event_type='memory.read_failed_v1';")=="2"
     assert sql(f"SELECT count(*) FROM legasee.outbox_event WHERE aggregate_id='{perspective}' AND event_type='memory.read_sealed_v1';")=="2"
@@ -142,10 +255,12 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     assert sql("SELECT count(*) FROM legasee.resource;")==before
     sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{perspective}';")
     _,hidden_perspective=inspect_zip(fetch_export(owner,root),"en")
-    assert all(b"Year fixture" not in v for v in hidden_perspective.values())
+    assert all(b"Year fixture" not in v and question["en"].encode() not in v for v in hidden_perspective.values())
     owner.api(read,status=404)
     assert owner.api(timeline)["items"][0]=={**row,"perspective":None}
     assert owner.api(root+"/search",{"q":"year"})=={"items":[{**row,"perspective":None}],"nextCursor":None}
+    assert owner.api(root+"/search",{"hasQuestion":True})=={"items":[],"nextCursor":None}
+    assert owner.api(root+"/search",{"hasQuestion":False})=={"items":[unknown_row],"nextCursor":None}
     owner.api(create,dated,key,404)
     owner.api(create,{**dated,"title":"Changed"},key,404)
     sql(f"UPDATE legasee.resource SET state='blocked' WHERE id='{memory}';")
@@ -165,6 +280,7 @@ def verify_memory(owner, peer, workspace, other_workspace, actor, archive, peer_
     owner.api(undated_read,status=404)
     owner.api(timeline,status=404)
     owner.api(root+"/search",{"q":"fixture"},status=404)
+    owner.api(root+"/search",{"language":"de","hasQuestion":False},status=404)
     owner.api(create,unknown,status=404)
     # Bind the real test owner's issuer and subject before assuming the API role.
     # The undated memory is still active; only its ancestor blocks these rows.

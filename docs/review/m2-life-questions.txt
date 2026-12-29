@@ -1,0 +1,58 @@
+WF-04 | Optional life questions for private text memories | 2026-12-12
+
+Entry decision: G1 owner approval for local synthetic M2 development.
+Requirements: REQ-07 / T-07 text subset and REQ-16 / T-16 text round-trip.
+Implementation and automated checks: Codex on the prepared Windows x64 host.
+
+The local memory form starts in free-writing mode. Opening the guide reads
+one bilingual editorial catalogue. Skip and pause operate within the form.
+Resuming returns to the same question. Pausing keeps the draft available
+as a free memory. Only a save with the guide open includes a prompt key.
+Free and guided writing use the same authorized, idempotent creation path,
+the session's author ID, verbatim encrypted text and transaction outbox.
+
+Migration 010 links an answer to a versioned question. Both translations
+are fixed for that ID. Disabling the question retires it from the catalogue.
+Existing answers keep their original wording. The timeline and search read
+the association through the visible perspective. The v1 text ZIP includes
+the linked question with the perspective and displays it in either language.
+New recovery directories use SQLite user_version 2 and preserve the original
+ZIP. Older v1 ZIPs without a question link remain readable.
+
+  python -B tools/run_private_archive.py test
+
+The browser exercised a failed catalogue fetch and retry, keyboard skip,
+pause, resume and a language switch with an unsaved German answer. It
+observed zero requests during skip, pause and resume. It saved the guided
+answer and later saved a free answer with the guide paused. The local API
+and reader exported the guided answer with its question.
+
+The public catalogue and both authenticated sessions returned the same
+three entries. The API rejected a query parameter, invalid keys, new
+answers to a retired question and a write from another archive controller.
+An authorized retry kept the original question after retirement. Changing
+the question under an existing request key produced a conflict. An attempt
+to rewrite a question's translation failed. Blocking the perspective hid
+the answer's question link in the timeline and export.
+
+  python -B tools/test_read_text_archive.py -v
+
+Seven test groups passed. The mixed selection restored only the guided
+answer's question row, with its exact ID and both translations. Source
+text containing angle brackets rendered as text in both languages.
+Incomplete question metadata was rejected before publishing the viewer.
+
+  python -B tools/test_read_text_archive.py --browser
+
+The standalone browser opened the original, rebuilt and restored pages,
+followed the language link by keyboard and displayed the corresponding
+question with the unchanged German answer. JavaScript and networking were
+disabled and the browser observed no remote requests.
+
+  openapi-typescript.cmd packages/contracts/private-archive.yaml -o packages/contracts/private-archive.d.ts --check
+  redocly.cmd lint packages/contracts/private-archive.yaml
+
+Generated TypeScript types matched the checked-in definition. The 0.7.0
+OpenAPI contract passed lint. Human language review, manual screen-reader
+testing and mobile-device acceptance remain open. Audio and video answers
+depend on ready private media. G2 awaits separate review.

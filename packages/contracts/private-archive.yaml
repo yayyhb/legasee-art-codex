@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: legasee.art local private archive
-  version: 0.6.0
+  version: 0.10.0
   description: Local synthetic accounts, private archives, bounded quarantine intake and self-authored text memories.
   license:
     name: No license granted (see package terms)
@@ -11,6 +11,23 @@ servers:
 security:
   - bearer: []
 paths:
+  /question-prompts:
+    get:
+      operationId: listQuestionPrompts
+      summary: List the enabled bilingual editorial life questions in stable ID order
+      security: []
+      responses:
+        '200':
+          description: The same editorial catalogue for every caller
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/QuestionPrompt' } }
+        '422': { $ref: '#/components/responses/Problem' }
+        default: { $ref: '#/components/responses/Problem' }
   /me:
     get:
       operationId: accountSelf
@@ -158,8 +175,8 @@ paths:
       - { name: archiveId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
     post:
       operationId: searchMemoryTitles
-      summary: Search visible memory titles in one archive
-      description: Read-only literal substring search using Unicode case folding. Results follow timeline order. Send the same trimmed, NFC-normalized query on subsequent pages. Browser sessions require the CSRF header.
+      summary: Find visible memories by title, years, recollection language or life question status
+      description: All supplied criteria must match. Titles use a literal Unicode case-folded substring. Year bounds are inclusive and match overlapping dated memories. Use unknown for undated memories. Language and question filters require a visible initial perspective. Send the same criteria on each page. Browser sessions require the CSRF header.
       requestBody:
         required: true
         content:
@@ -167,9 +184,30 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [q]
+              allOf:
+                - anyOf:
+                    - { required: [q], properties: { q: { type: string } } }
+                    - { required: [years], properties: { years: {} } }
+                    - { required: [language], properties: { language: { type: string, enum: [de, en] } } }
+                    - { required: [hasQuestion], properties: { hasQuestion: { type: boolean } } }
               properties:
                 q: { type: string, minLength: 1, maxLength: 200, description: Nonblank title fragment without C0 control characters or unpaired surrogates. }
+                language: { type: string, enum: [de, en], description: Language recorded by the author for the recollection. }
+                hasQuestion: { type: boolean, description: True selects answers including retired questions. False selects free recollections. }
+                years:
+                  oneOf:
+                    - { type: string, const: unknown }
+                    - type: object
+                      additionalProperties: false
+                      minProperties: 1
+                      allOf:
+                        - anyOf:
+                            - { required: [from], properties: { from: { type: integer } } }
+                            - { required: [to], properties: { to: { type: integer } } }
+                      description: Supply at least one bound. The lower bound must not exceed the upper bound.
+                      properties:
+                        from: { type: integer, minimum: 1, maximum: 9999 }
+                        to: { type: integer, minimum: 1, maximum: 9999 }
                 limit: { type: integer, minimum: 1, maximum: 100, default: 25 }
                 cursor: { type: string, maxLength: 300 }
       responses:
@@ -218,6 +256,10 @@ paths:
           description: A complete, unencrypted ZIP for the selected text scope after a fresh authorization check
           headers:
             Content-Disposition: { schema: { type: string }, description: Attachment with a neutral filename }
+            Content-Digest:
+              required: true
+              description: SHA-256 of the final ZIP response bytes, encoded in base64.
+              schema: { type: string, pattern: '^sha-256=:[A-Za-z0-9+/]{43}=:$' }
             Cache-Control: { schema: { type: string, const: no-store } }
           content:
             application/zip: { schema: { type: string, format: binary } }
@@ -334,6 +376,15 @@ components:
               title: { type: string }
               requestId: { $ref: '#/components/schemas/Id' }
   schemas:
+    QuestionPromptId: { type: string, pattern: '^[a-z][a-z0-9-]{0,63}$' }
+    QuestionPrompt:
+      type: object
+      additionalProperties: false
+      required: [id, de, en]
+      properties:
+        id: { $ref: '#/components/schemas/QuestionPromptId' }
+        de: { $ref: '#/components/schemas/Label' }
+        en: { $ref: '#/components/schemas/Label' }
     ManualMemoryInput:
       type: object
       additionalProperties: false
@@ -350,6 +401,7 @@ components:
           properties:
             body: { type: string, minLength: 1, maxLength: 2000, description: Nonblank verbatim plain text }
             language: { type: string, enum: [de, en] }
+            questionPromptId: { $ref: '#/components/schemas/QuestionPromptId' }
       oneOf:
         - required: [datePrecision]
           properties: { datePrecision: { const: unknown }, occurredStart: { type: 'null' }, occurredEnd: { type: 'null' } }
@@ -384,6 +436,7 @@ components:
             authorAccountId: { $ref: '#/components/schemas/Id' }
             language: { type: string, enum: [de, en] }
             claimType: { type: string, const: recollection }
+            questionPrompt: { $ref: '#/components/schemas/QuestionPrompt' }
     Digest: { type: string, pattern: '^[0-9a-f]{64}$' }
     Upload:
       type: object

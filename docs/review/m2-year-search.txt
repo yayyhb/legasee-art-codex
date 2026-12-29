@@ -1,0 +1,52 @@
+WF-04 | Private timeline year filters | 2026-12-12
+
+Entry: G1 owner approval for local synthetic M2 development.
+Scope: REQ-05 / T-05, with private access, DE/EN and keyboard checks.
+Implementation and automated checks: Codex on the prepared Windows x64 host.
+
+The archive controller may search with either calendar-year bound, with
+both, or with the unknown-year selection. An optional literal title
+fragment narrows any of those results. All criteria travel in the JSON
+body of the existing read-only POST. The database uses current resource
+policies, temporal overlap and the existing timeline ordering before
+limiting the page. Unknown dates retain their original null bounds.
+
+For a year-filtered search, the cursor signature binds the normalized
+title and the selected years to the existing archive and actor scope.
+Title-only requests keep their prior cursor scope. The browser keeps
+submitted criteria distinct from edits in the form until the next search.
+Reset clears the criteria and returns focus to the title input.
+
+  python -B tools/run_private_archive.py test
+
+The API returned the correct dated and undated selections, including
+years 1 and 9999, one-sided bounds, an empty interval of results and a
+combined title and year query. Two memories dated 1984 paged in stable
+ID order. A continuation accepted reordered equivalent criteria. Changing
+the title, bounds, date mode, archive or route rejected the cursor. A
+blocked memory disappeared from a later page. Suspending membership denied
+the next page. A different controller received 404. Malformed bounds and
+reversed ranges returned 422.
+
+The browser corrected a reversed range by keyboard and submitted 1984 as
+both endpoints in a POST to a query-free URL. Switching to English kept
+the selected year. Choosing unknown year disabled the range inputs and
+returned the undated memory. Reset restored both entries and cleared the
+date controls. The integration run also exercised existing title searches,
+authorized ZIP delivery and offline reading.
+
+  openapi-typescript.cmd packages/contracts/private-archive.yaml -o packages/contracts/private-archive.d.ts --check
+  redocly.cmd lint packages/contracts/private-archive.yaml
+
+The generated types matched the checked-in definition and the 0.8.0
+OpenAPI contract passed lint. A strict TypeScript caller check accepted
+the previous title-only request and the new range and unknown-year
+requests. It verified type errors for a missing criterion, an empty
+range, a string bound and a numeric title. The server validates numeric
+limits and chronological order.
+
+Roll out the API before the updated browser client. On rollback revert
+the client first. The operation reads existing memory metadata and needs
+no migration of PostgreSQL, text ZIPs or offline recovery directories.
+People, place and tag filters, measured large-archive performance and
+manual screen-reader acceptance remain open. G2 awaits review.

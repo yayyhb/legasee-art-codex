@@ -1,4 +1,5 @@
 """Verify the download as an independent ZIP consumer using only standard libraries."""
+import base64
 import hashlib
 import io
 import json
@@ -23,9 +24,12 @@ def fetch_export(browser, root, status=200, *, csrf=True):
         assert response.headers["Cache-Control"]=="no-store"
         blob=response.read()
         if status==200:
+            encoded=base64.b64encode(hashlib.sha256(blob).digest()).decode("ascii")
+            assert response.headers["Content-Digest"]=="sha-256=:"+encoded+":"
             assert response.headers.get_content_type()=="application/zip"
             assert response.headers.get_filename()=="legasee-texts.zip"
         else:
+            assert response.headers.get("Content-Digest") is None
             assert not blob.startswith(b"PK") and response.headers.get_filename() is None
         return blob
 
@@ -105,6 +109,9 @@ def verify_text_export(owner,peer,root,other_root,actor,memory,perspective,sql,t
     memories=json.loads(files["data/memories.json"])
     perspectives=json.loads(files["data/perspectives.json"])
     provenance=json.loads(files["data/provenance.json"])
+    question=owner.api("question-prompts")["items"][0]
+    assert perspectives[0]["questionPrompt"]==question and "questionPrompt" not in perspectives[1]
+    assert question["en"].encode() in files["viewer/index.html"] and question["de"].encode() in files["viewer/de.html"]
     assert [m["datePrecision"] for m in memories]==["year","unknown"]
     assert memories[0]["occurredStart"]=="1984-01-01" and memories[0]["occurredEnd"]=="1984-12-31"
     assert memories[1]["occurredStart"] is None and memories[1]["occurredEnd"] is None
@@ -149,11 +156,17 @@ def verify_text_export(owner,peer,root,other_root,actor,memory,perspective,sql,t
 
 if __name__=="__main__":
     directory=Path(sys.argv[1])
-    manifest,files=inspect_zip((directory/"browser.zip").read_bytes(),"de")
+    blob=(directory/"browser.zip").read_bytes()
+    manifest,files=inspect_zip(blob,"de")
+    checksum_args=[]
+    if sys.argv[2:]==["--checksum"]:
+        checksum=directory/"browser.sha256"
+        assert checksum.read_bytes()==(hashlib.sha256(blob).hexdigest()+"  legasee-texts.zip\n").encode("ascii")
+        checksum_args=["--checksum",checksum]
     for name in ("viewer/index.html","viewer/en.html"):
         (directory/Path(name).name).write_bytes(files[name])
     subprocess.run([sys.executable, "-E", "-s", "-B", Path(__file__).with_name("read_text_archive.py"),
-                    directory/"browser.zip", "--viewer", directory/"rebuilt"], check=True, timeout=15)
+                    directory/"browser.zip", *checksum_args, "--viewer", directory/"rebuilt"], check=True, timeout=15)
     subprocess.run([sys.executable, "-E", "-s", "-B", Path(__file__).with_name("read_text_archive.py"),
-                    directory/"browser.zip", "--restore", directory/"restored"], check=True, timeout=15)
+                    directory/"browser.zip", *checksum_args, "--restore", directory/"restored"], check=True, timeout=15)
     assert (directory/"restored/source.zip").read_bytes() == (directory/"browser.zip").read_bytes()

@@ -9,6 +9,9 @@ const pool = new pg.Pool({host:'127.0.0.1', port:Number(config('LEGASEE_DB_PORT'
   options:'-c search_path=legasee,pg_catalog -c statement_timeout=5000', max:4, connectionTimeoutMillis:4000});
 pool.on('error', () => { /* Broken idle connections are discarded by pg. */ });
 type Identity = Awaited<ReturnType<typeof identity>>;
+export async function listQuestionPrompts() {
+  return {items:(await pool.query('SELECT id,de,en FROM question_prompt WHERE enabled ORDER BY id')).rows};
+}
 export async function transaction<T>(user:Identity, tenant:string|null, action:(db:PoolClient, actor:string)=>Promise<T>) {
   if (tenant !== null && !uuid(tenant)) return hidden();
   const db = await pool.connect();

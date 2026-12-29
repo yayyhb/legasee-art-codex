@@ -1,5 +1,15 @@
 # Test strategy and acceptance evidence
 
+Run `python -B tools/run_private_archive.py text-test` for the local text path. It uses the same two synthetic OIDC sessions, browser, API, database migrations, disposable key and text reader as `test`. It checks that no upload session was created. SeaweedFS, media validation and screening are outside this run. Keep using `test` for the combined archive and upload path.
+
+The WF-04 integration fixture covers T-05 and T-07 text search by language and life question status, including retired questions. T-11 checks that blocking a perspective between pages removes its match and continuation. T-19 and T-21 exercise the language switch, keyboard selection, empty state and reset. [Perspective search record](../review/m2-perspective-search.txt)
+
+For the T-16 download check, the archive integration test saves the actual ZIP and checksum through the browser and feeds both to the offline reader. Standalone reader tests cover a different internally valid ZIP, a damaged ZIP with a matching checksum and malformed or missing checksum files. [Execution record](../review/m2-download-checksum.txt)
+
+The local T-05 year-filter cases in the archive integration test cover one-sided and inclusive bounds, unknown dates, same-year pagination, invalid criteria, blocked rows and revocation between pages. The browser test submits by keyboard, corrects a reversed range, switches language and restores the complete timeline. [Year filter record](../review/m2-year-search.txt)
+
+The local T-07 text cases use the normal archive test to exercise bilingual prompts, keyboard skip and pause, a failed catalogue request, explicit saving, retired keys, restricted perspective reads and the offline round-trip. The standalone reader also checks a mixed answered and free selection and malformed question metadata. [Life question test record](../review/m2-life-questions.txt)
+
 For WF-11 / T-16 run `python -B tools/test_read_text_archive.py -v` and `python -B tools/run_private_archive.py test`. Recovery tests check stored texts, package identity, provenance, Windows file permissions, concurrent attempts and rollback midway through import. The browser fixture downloads the actual ZIP and opens the pages generated from the committed database with networking and JavaScript disabled. [Text recovery checks](../review/m2-text-restore.txt)
 
 Run `python -B tools/test_read_text_archive.py --browser` on the prepared host to exercise the same offline browser checks on a generated ZIP independently of PostgreSQL and the identity service.

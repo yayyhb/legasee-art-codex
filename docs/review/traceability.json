@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1",
-  "date": "2026-12-12",
+  "date": "2026-12-16",
   "status": "G1 project approval granted for local synthetic M2 development. Technical G1 acceptance is partial. G2-G5 NOT PASSED.",
   "requirements": [
     {
@@ -109,10 +109,12 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-04 SUBSET",
-      "testedScope": "Private timeline with year or unknown precision and scoped pagination. Literal Unicode title search applies current archive, membership and child policies before paging. Other metadata search, filters and revisions remain open.",
+      "testedScope": "Private timeline with approximate or unknown years, literal Unicode title search and filters for inclusive years, text language and life question status. Cursor binding, stable same-year pagination and authorization after revocation were exercised. People, place and tag filters and metadata revisions remain open.",
       "evidence": "docs/review/m1-manual-memory.txt",
       "additionalEvidence": [
-        "docs/review/m1-title-search.txt"
+        "docs/review/m1-title-search.txt",
+        "docs/review/m2-year-search.txt",
+        "docs/review/m2-perspective-search.txt"
       ]
     },
     {
@@ -152,12 +154,18 @@
         "docs/product/DESIGN_SYSTEM.md",
         "docs/product/AI_GUIDELINES.md",
         "docs/engineering/DATABASE.md",
+        "docs/engineering/API_SPECIFICATION.md",
         "docs/product/REQUIREMENTS.md",
         "docs/engineering/TESTING.md",
         "docs/product/ROADMAP.md"
       ],
-      "implementationStatus": "NOT IMPLEMENTED",
-      "testStatus": "NOT RUN"
+      "implementationStatus": "PARTIAL",
+      "testStatus": "PASSED FOR LOCAL WF-04 TEXT SUBSET",
+      "testedScope": "Three bilingual editorial prompts, keyboard skip, pause and resume, optional private text answers, idempotent retries and retired prompt handling including answer search. Authorized export and offline recovery retain both translations with their answer. Audio and video answers remain open.",
+      "evidence": "docs/review/m2-life-questions.txt",
+      "additionalEvidence": [
+        "docs/review/m2-perspective-search.txt"
+      ]
     },
     {
       "id": "REQ-08",
@@ -234,13 +242,15 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01 AND WF-04 AND WF-11 TEXT SUBSETS",
-      "testedScope": "Restricted creator-only resources, same-workspace denial and rechecked reads/replay. Timeline, direct database reads and creation replay honor current ancestor and perspective access. Body delivery checks the full path and rejects a request after revocation and reinstatement. Export admission, execution and download require the current scope for every included object. Title search masks blocked rows before computing continuation and rechecks membership on each page.",
+      "testedScope": "Restricted creator-only resources, same-workspace denial and rechecked reads/replay. Timeline, direct database reads and creation replay honor current ancestor and perspective access. Body delivery checks the full path and rejects a request after revocation and reinstatement. Export admission, execution and download require the current scope for every included object. Search excludes hidden perspectives from language and question matches, masks blocked rows before computing continuation and rechecks membership on each page.",
       "evidence": "docs/review/m1-private-archive.txt",
       "additionalEvidence": [
         "docs/review/m1-manual-memory.txt",
         "docs/review/m1-memory-read.txt",
         "docs/review/m1-text-export.txt",
-        "docs/review/m1-title-search.txt"
+        "docs/review/m1-title-search.txt",
+        "docs/review/m2-year-search.txt",
+        "docs/review/m2-perspective-search.txt"
       ]
     },
     {
@@ -339,11 +349,13 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-11 TEXT SUBSET",
-      "testedScope": "Portable ZIP of self-authored text, versioned manifest, SHA-256 checksums, local references and offline German/English HTML. The offline reader verified text archives and rebuilt their viewers. Local SQLite restore preserved source ZIP bytes, attribution, provenance and dates, rejected competing writes and discarded a partial import. Live workspace re-import and full archive export with original media remain open.",
+      "testedScope": "Portable ZIP of self-authored text, versioned manifest, SHA-256 checksums, local references and offline German/English HTML. The offline reader verified text archives and rebuilt their viewers. Local SQLite restore preserved source ZIP bytes, attribution, provenance and dates, rejected competing writes and discarded a partial import. Live workspace re-import and full archive export with original media remain open. A separately saved SHA-256 reference identifies the complete downloaded ZIP before offline verification, viewer regeneration and restore.",
       "evidence": "docs/review/m1-text-export.txt",
       "additionalEvidence": [
         "docs/review/m2-offline-text.txt",
-        "docs/review/m2-text-restore.txt"
+        "docs/review/m2-text-restore.txt",
+        "docs/review/m2-life-questions.txt",
+        "docs/review/m2-download-checksum.txt"
       ]
     },
     {
@@ -412,13 +424,15 @@
       ],
       "implementationStatus": "PARTIAL",
       "testStatus": "PASSED FOR LOCAL WF-01 AND WF-04 AND WF-11 TEXT SUBSETS",
-      "testedScope": "Reference client language switch and localized API errors. DE/EN memory forms, language switch with a draft, and localized timeline attribution. Explicit read and close controls exercised in German and English. The two offline text viewers and their download controls support German and English. Active title searches retain their term across a DE/EN switch and display localized results.",
+      "testedScope": "Reference client language switch and localized API errors. DE/EN memory forms, language switch with a draft, and localized timeline attribution. Explicit read and close controls exercised in German and English. The two offline text viewers and their download controls support German and English. Active title, language and question filters retain their values across a DE/EN switch and display localized results.",
       "evidence": "docs/review/m1-private-archive.txt",
       "additionalEvidence": [
         "docs/review/m1-manual-memory.txt",
         "docs/review/m1-memory-read.txt",
         "docs/review/m1-text-export.txt",
-        "docs/review/m1-title-search.txt"
+        "docs/review/m1-title-search.txt",
+        "docs/review/m2-year-search.txt",
+        "docs/review/m2-perspective-search.txt"
       ]
     },
     {
@@ -475,7 +489,9 @@
         "docs/review/m1-manual-memory.txt",
         "docs/review/m1-memory-read.txt",
         "docs/review/m1-text-export.txt",
-        "docs/review/m1-title-search.txt"
+        "docs/review/m1-title-search.txt",
+        "docs/review/m2-year-search.txt",
+        "docs/review/m2-perspective-search.txt"
       ]
     },
     {

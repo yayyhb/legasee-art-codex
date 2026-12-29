@@ -81,6 +81,35 @@ class OfflineTextTests(unittest.TestCase):
         self.assertEqual((self.output/"index.html").read_bytes(), b"existing")
         self.assertEqual(self.package.read_bytes(), self.original)
 
+    def test_separate_download_checksum(self):
+        checksum = self.root / "download.sha256"
+        line = digest(self.original).encode("ascii") + b"  legasee-texts.zip"
+        checksum.write_bytes(line + b"\r\n")
+        restored = self.root / "restored"
+        result = self.cli("--checksum", checksum, "--restore", restored, "--lang", "en")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("ZIP matches the separate checksum.", result.stdout)
+        self.assertEqual((restored/"source.zip").read_bytes(), self.original)
+
+        # A second valid package passes its internal checks, but has a different identity.
+        self.package.write_bytes(build("Another export", [UNDATED], "en"))
+        self.assertEqual(self.cli().returncode, 0)
+        for option in ("--restore", "--viewer"):
+            result = self.cli(option, self.output, "--checksum", checksum)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("ZIP-Prüfsumme", result.stderr)
+            self.assertFalse(self.output.exists())
+        self.package.write_bytes(self.original)
+        for invalid in (b"", line.replace(b"legasee-texts.zip", b"other.zip"), line+b"\n"+line, b"x"*2048):
+            checksum.write_bytes(invalid)
+            self.assertEqual(self.cli("--checksum", checksum, "--viewer", self.output).returncode, 1)
+            self.assertFalse(self.output.exists())
+        self.assertEqual(self.cli("--checksum", self.root/"missing").returncode, 1)
+        self.package.write_bytes(b"damaged")
+        checksum.write_text(digest(b"damaged")+"  legasee-texts.zip\n", encoding="ascii")
+        self.assertEqual(self.cli("--checksum", checksum, "--restore", self.output).returncode, 1)
+        self.assertFalse(self.output.exists())
+
     def test_empty_english_and_largest_selection(self):
         self.package.write_bytes(build("Empty", [], "en"))
         self.assertEqual(self.cli("--viewer", self.output).returncode, 0)
@@ -131,13 +160,13 @@ class OfflineTextTests(unittest.TestCase):
         self.assertEqual((self.output/"source.zip").read_bytes(), original)
         self.assertEqual(self.package.read_bytes(), original)
         with closing(sqlite3.connect(self.output/"archive.sqlite3")) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (1,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchall(), [("ok",)])
             self.assertEqual(db.execute("SELECT title,export_id,exported_at,locale,zip_sha256 FROM archive").fetchone(),
                              ("Synthetic archive", manifest["exportId"], manifest["createdAt"], "de", digest(original)))
             self.assertEqual(db.execute("SELECT * FROM source_author").fetchall(), [("author-1", "exporting_author")])
             self.assertEqual({row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")},
-                             {"archive", "source_author", "memory", "perspective", "provenance"})
+                             {"archive", "source_author", "memory", "perspective", "provenance", "answer_question"})
             query = """SELECT m.id,m.title,m.occurred_start,m.occurred_end,p.id,p.language,p.body,p.author_id,
                 s.recorded_at,s.body_sha256 FROM memory m JOIN perspective p ON m.id=p.memory_id
                 JOIN provenance s ON s.perspective_id=p.id ORDER BY m.position"""
@@ -169,6 +198,16 @@ foreach($item in @((Get-Item -LiteralPath $root)) + @(Get-ChildItem -LiteralPath
             self.assertEqual(check.returncode, 0)
         else:
             self.assertEqual(self.output.stat().st_mode & 0o077, 0)
+
+    def test_question_context_roundtrip(self):
+        prompt = {"id": "test-place-v1", "de": "Welcher <Ort>?", "en": "Which <place>?"}
+        self.package.write_bytes(build("Synthetic archive", [ITEM, {**UNDATED, "questionPrompt": prompt}], "en"))
+        self.assertEqual(self.cli("--restore", self.output).returncode, 0)
+        with closing(sqlite3.connect(self.output/"archive.sqlite3")) as db:
+            self.assertEqual(db.execute("SELECT * FROM answer_question").fetchall(),
+                             [("perspective-2", prompt["id"], prompt["de"], prompt["en"])])
+        self.assertIn("Which &lt;place&gt;?", (self.output/"viewer/index.html").read_text("utf-8"))
+        self.assertIn("Welcher &lt;Ort&gt;?", (self.output/"viewer/de.html").read_text("utf-8"))
 
     def test_empty_restore_and_import_failure_cleanup(self):
         archive = load_archive(self.package)
@@ -211,6 +250,7 @@ foreach($item in @((Get-Item -LiteralPath $root)) + @(Get-ChildItem -LiteralPath
             cases["duplicate entry"] = zip_bytes([(name if name != "README.txt" else "manifest.json", blob)
                                                    for name, blob in files.items()])
         for kind, field, value in (("perspectives", "body", "changed source"), ("perspectives", "authorId", "other"),
+                                   ("perspectives", "questionPrompt", {"id":"unknown","en":"Incomplete?"}),
                                    ("perspectives", "memoryId", "memory-2"), ("provenance", "perspectiveId", "absent"),
                                    ("memories", "occurredEnd", "1985-12-31")):
             modified = files.copy()
@@ -234,7 +274,9 @@ def offline_browser():
     from run_private_archive import binary
     with TemporaryDirectory() as temp:
         directory = Path(temp)
-        item = {**ITEM, "title": "Sommer <1984>", "body": "Ein synthetischer Text."}
+        item = {**ITEM, "title": "Sommer <1984>", "body": "Ein synthetischer Text.",
+                "questionPrompt": {"id":"everyday-music-v1","de":"Welche Musik erinnert dich an einen bestimmten Moment?",
+                                   "en":"What music reminds you of a particular moment?"}}
         (directory/"browser.zip").write_bytes(build("Synthetic archive", [item], "de"))
         subprocess.run([sys.executable, "-I", "-B", Path(__file__).with_name("test_text_export.py"), directory],
                        check=True, timeout=60)

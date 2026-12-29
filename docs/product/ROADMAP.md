@@ -1,5 +1,13 @@
 # Roadmap, decisions and release gates
 
+Local M2 decision, 2026-12-16, WF-04 / REQ-05 and REQ-07. Filter by language and life question status using metadata from the visible initial perspective. Retiring a question preserves its existing answers in search. Additional perspectives will need an explicit matching rule when introduced. [Scope and checks](../review/m2-perspective-search.txt)
+
+Local M2 decision, 2026-12-12, WF-11 / REQ-16. Offer an optional checksum file with each authorized text ZIP. Verify the complete download in the local client and allow its separately saved checksum to identify the exact ZIP during recovery. [Implementation and test record](../review/m2-download-checksum.txt)
+
+Local M2 decision, 2026-12-12, WF-04 / REQ-05. Extend private memory search with inclusive year bounds and an explicit choice for undated memories. Use the existing authorized search path for combined title and year criteria. [Test and compatibility record](../review/m2-year-search.txt)
+
+Local M2 decision, 2026-12-12, WF-04 / REQ-07. Offer a bilingual, versioned editorial question catalogue for private text memories. Keep browsing state in the open form and attach the chosen question only on save. Carry the wording through WF-11 export and recovery. Audio and video answers depend on the private media workflow. [Implementation and test record](../review/m2-life-questions.txt)
+
 Local M2 decision, 2026-12-12, WF-11 / REQ-16. Re-import a v1 text selection into a fresh offline workspace using the SQLite library included with the pinned Python runtime. Preserve the supplied ZIP, export-local relationships, source attribution and provenance. Publish the directory after reading the committed records back. A live application import and the round-trip of original media remain open. [Text recovery record](../review/m2-text-restore.txt)
 
 Local M2 decision, 2026-12-11, WF-11 / REQ-16. Verify existing self-authored text ZIPs offline and rebuild their DE/EN viewer from checked data. The owner can check an export independently of the running service. Re-import into an isolated workspace and media round-trip remain open. [Offline verification](../review/m2-offline-text.txt)

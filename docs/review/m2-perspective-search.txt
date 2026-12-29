@@ -1,0 +1,60 @@
+WF-04 | Private search by recollection language and question status | 2026-12-16
+
+Entry under G1 owner approval for local synthetic M2 development.
+Scope covers REQ-05 / T-05, REQ-07 / T-07 and parts of T-11, T-19 and T-21.
+Implementation and automated checks by Codex on Windows x64.
+
+The local API accepts language and hasQuestion independently or together
+with the existing title and year criteria. The initial perspective must
+be visible to match either new filter. A free recollection has a visible
+perspective with no linked question. Retiring a question preserves its
+existing answers. The search reads authorized metadata without opening
+the body. The text export keeps its existing scope.
+
+The cursor binds both new fields, the normalized title and the year
+criteria to the archive and actor. Omitted hasQuestion and an explicit
+false have different meanings. Searches using only earlier fields retain
+their original cursor scopes and MemoryPage response.
+
+  python -B tools/run_private_archive.py text-test
+
+Passed with the disposable PostgreSQL database, local Keycloak and
+the reference browser. The browser selected both filters by keyboard,
+switched between DE and EN, changed from free writing to guided answers,
+observed an empty intersection, then cleared both controls. It exercised
+text download and offline viewing. The database had no upload sessions.
+
+The API tests exercised all four criteria together, an unavailable reader,
+a retired prompt, malformed inputs and a second account. A changed or
+removed criterion or a different archive invalidated the cursor. Blocking
+the next perspective removed the match and the continuation. A blocked
+guided answer did not appear under free writing. The ordinary title search
+still returned its visible memory with a masked perspective. Blocking
+the archive denied the filtered search.
+
+  python -B tools/run_private_archive.py test
+
+The combined run failed before text acceptance at the browser upload.
+On retry the last API response at upload resumption was HTTP 503.
+Two isolated probes with a temporary local SeaweedFS instance timed out
+writing 64 synthetic bytes after 10 and 18 seconds respectively. The host
+had about 705 MiB free on its only fixed drive. The exact cause remains
+unconfirmed. Recheck storage capacity and the local write path before
+rerunning the combined test. The text test omits the media pipeline.
+No changes to the service's upload limits or quarantine rules.
+
+  openapi-typescript.cmd packages/contracts/private-archive.yaml -o packages/contracts/private-archive.d.ts --check
+  redocly.cmd lint packages/contracts/private-archive.yaml
+  node services/api/node_modules/typescript/bin/tsc -p services/api --noEmit
+  python -B tools/test_read_text_archive.py -v
+
+The 0.10.0 contract and generated types agreed, lint and compilation
+passed and all eight offline text test groups passed. A separate strict
+TypeScript caller check accepted old and new requests. It caught an
+absent criterion, an empty range, an unsupported language, a string
+question flag and a numeric title.
+
+Roll out the API before the local client and roll back in reverse order.
+No changes to migration 010, ZIP v1 or SQLite recovery are needed.
+Mobile clients, manual screen-reader testing, multi-author search and
+G2 acceptance remain open.

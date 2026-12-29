@@ -85,6 +85,8 @@ def realm(issuer, client_origin, api_secret, client_secret, users):
 def run(mode, broker_identity=None, fixture_reader=False):
     from validation_service import (KEY_NAME, acl, current_sid, fixture_consumer, memory_reader,
                                     invoke, private_directory, separate_profiles)
+    text_test = mode == "text-test"
+    test_reader = mode in ("test","screening-test","text-test")
     if fixture_reader and (mode!="demo" or broker_identity):
         raise ValueError("--fixture-reader is for a disposable demo without a dedicated identity")
     identity = None
@@ -165,19 +167,20 @@ def run(mode, broker_identity=None, fixture_reader=False):
         def credentials():
             return {"accessKeyId":secrets.token_hex(12),"secretAccessKey":secrets.token_urlsafe(32)}
         admin,writer,reader=credentials(),credentials(),credentials()
-        storage_config=work/"s3.json"
-        storage_config.write_text(json.dumps({"identities":[
-            {"name":role,"credentials":[{"accessKey":creds["accessKeyId"],"secretKey":creds["secretAccessKey"]}],
-             "actions":actions} for role,creds,actions in
-            (("bootstrap",admin,["Admin"]),("intake",writer,["Write:quarantine"]),("verify",reader,["Read:quarantine"]))
-        ]}),encoding="utf-8")
-        flags=("master.port","master.port.grpc","volume.port","volume.port.grpc","filer.port","filer.port.grpc","s3.port.grpc")
-        storage_env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","TEMP","TMP","PATH","COMSPEC"}}
-        weed=launch([binary("seaweedfs-4.56"),"mini","-dir="+str(store_dir),"-ip=127.0.0.1","-ip.bind=127.0.0.1",
-            "-webdav=false","-admin.ui=false","-admin.port.legacy=0","-s3.iam=false","-s3.port.iceberg=0","-s3.port.lance=0","-master.telemetry=false",
-            "-filer.disableDirListing","-filer.exposeDirectoryData=false","-volume.max=8","-master.volumeSizeLimitMB=32",
-            "-s3.config="+str(storage_config),f"-s3.port={s3p}",*(f"-{flag}={p}" for flag,p in zip(flags,internal,strict=True))],{},base_env=storage_env)
-        wait_http(f"http://127.0.0.1:{s3p}/",weed,403,60)
+        if not text_test:
+            storage_config=work/"s3.json"
+            storage_config.write_text(json.dumps({"identities":[
+                {"name":role,"credentials":[{"accessKey":creds["accessKeyId"],"secretKey":creds["secretAccessKey"]}],
+                 "actions":actions} for role,creds,actions in
+                (("bootstrap",admin,["Admin"]),("intake",writer,["Write:quarantine"]),("verify",reader,["Read:quarantine"]))
+            ]}),encoding="utf-8")
+            flags=("master.port","master.port.grpc","volume.port","volume.port.grpc","filer.port","filer.port.grpc","s3.port.grpc")
+            storage_env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","TEMP","TMP","PATH","COMSPEC"}}
+            weed=launch([binary("seaweedfs-4.56"),"mini","-dir="+str(store_dir),"-ip=127.0.0.1","-ip.bind=127.0.0.1",
+                "-webdav=false","-admin.ui=false","-admin.port.legacy=0","-s3.iam=false","-s3.port.iceberg=0","-s3.port.lance=0","-master.telemetry=false",
+                "-filer.disableDirListing","-filer.exposeDirectoryData=false","-volume.max=8","-master.volumeSizeLimitMB=32",
+                "-s3.config="+str(storage_config),f"-s3.port={s3p}",*(f"-{flag}={p}" for flag,p in zip(flags,internal,strict=True))],{},base_env=storage_env)
+            wait_http(f"http://127.0.0.1:{s3p}/",weed,403,60)
         def storage_fixture(action,**fields):
             return subprocess.run([node,API/"local/quarantine-fixture.mjs"],input=json.dumps(
                 {"action":action,"port":s3p,**fields}),text=True,stdout=subprocess.PIPE,check=True,timeout=30).stdout
@@ -196,7 +199,7 @@ def run(mode, broker_identity=None, fixture_reader=False):
             storage_fixture("bucket",admin=admin)
             keys={"publicKey":identity["publicKey"]}
         else:
-            keys=json.loads(storage_fixture("init",admin=admin))
+            keys=json.loads(storage_fixture("init-memory") if text_test else storage_fixture("init",admin=admin))
             if mode=="demo":
                 del keys["privateKey"]
         if mode != "demo" or identity or fixture_reader:
@@ -211,11 +214,11 @@ def run(mode, broker_identity=None, fixture_reader=False):
                 acl(work,"/grant:r",f"*{service_sid}:(X)")
                 acl(config_path,"/grant:r",f"*{service_sid}:(R)")
                 print(f'Schlüsseldienst / Key service: validation_service.py serve "{config_path}" --operator-sid {sid}',flush=True)
-            if mode in ("test","screening-test"):
+            if test_reader:
                 read_key=work/"reader-fixture.dpapi"
                 if invoke(node,"init",keyFile=str(read_key),fixturePem=keys["privateKey"])!=keys["publicKey"]:
                     raise RuntimeError("Reader fixture identity mismatch")
-            if fixture_reader or mode in ("test","screening-test"):
+            if fixture_reader or test_reader:
                 stack.enter_context(memory_reader(node,broker_config,read_key))
         def check_stored(**fields):
             assert storage_fixture("verify",privateKey=keys["privateKey"],reader=reader,writer=writer,**fields)=="verified"
@@ -224,7 +227,7 @@ def run(mode, broker_identity=None, fixture_reader=False):
         @contextmanager
         def missing_read_key():
             # Only the standard synthetic acceptance path owns this disposable key.
-            if mode not in ("test","screening-test") or read_key!=work/"reader-fixture.dpapi":
+            if not test_reader or read_key!=work/"reader-fixture.dpapi":
                 raise RuntimeError("Expected disposable reader key")
             offline=read_key.with_suffix(".offline")
             read_key.rename(offline)
@@ -232,14 +235,15 @@ def run(mode, broker_identity=None, fixture_reader=False):
                 yield
             finally:
                 offline.rename(read_key)
-        print("Starting disposable archive with PostgreSQL, private SeaweedFS and Keycloak on loopback ...",flush=True)
+        services = "PostgreSQL and Keycloak" if text_test else "PostgreSQL, private SeaweedFS and Keycloak"
+        print(f"Starting disposable archive with {services} on loopback ...",flush=True)
         kc_proc=launch([str(kc/"bin/kc.bat"),"start-dev","--db=dev-mem","--cache=local","--import-realm",
              "--http-host=127.0.0.1",f"--http-port={idp}",f"--hostname=http://127.0.0.1:{idp}",
              "--log-level=error"],{"KC_BOOTSTRAP_ADMIN_USERNAME":"fixture-bootstrap",
                                       "KC_BOOTSTRAP_ADMIN_PASSWORD":secrets.token_urlsafe(32)})
         wait_http(issuer+"/.well-known/openid-configuration",kc_proc,200,180)
         fixture.unlink()
-        read_enabled=fixture_reader or mode in ("test","screening-test") or (mode=="demo" and identity is not None)
+        read_enabled=fixture_reader or test_reader or (mode=="demo" and identity is not None)
         common={"LEGASEE_ISSUER":issuer,"LEGASEE_API_PORT":str(apip),"LEGASEE_MEMORY_READ":"1" if read_enabled else "0"}
         server=launch([node,API/"dist/main.js"],{**common,"LEGASEE_DB_PORT":str(dbp),"LEGASEE_DB_PASSWORD":runtime_pw,
                       "LEGASEE_INTAKE_PUBLIC_KEY":keys["publicKey"],"LEGASEE_S3_PORT":str(s3p),
@@ -269,12 +273,12 @@ def run(mode, broker_identity=None, fixture_reader=False):
             from test_private_archive import verify
             verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,
                    fixture_consumer(work,node,keys,broker_config), check_memory, missing_read_key,
-                   work=work,require_scan=mode=="screening-test")
+                   work=work,require_scan=mode=="screening-test",text_only=text_test)
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode",choices=["test","demo","custody-test","custody-fixture","screening-test"])
+    parser.add_argument("mode",choices=["test","text-test","demo","custody-test","custody-fixture","screening-test"])
     parser.add_argument("--broker-identity",type=Path,help="Public identity.json from the dedicated validation service profile")
     parser.add_argument("--fixture-reader",action="store_true",help="Run a disposable one-profile text reader in the synthetic demo")
     try:

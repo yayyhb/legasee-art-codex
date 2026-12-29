@@ -94,6 +94,8 @@ Server-side export storage is encrypted and expires under D-07. The extracted ar
 
 ## Round-trip and portability acceptance
 
+The local text export now offers a SHA-256 checksum file for the complete ZIP. Comparing against a separately retained, trusted copy of that checksum establishes byte equality with the selected download. The checksum contains only the digest and a neutral filename. Establishing who supplied either file requires independent evidence. [Local download and recovery checks](../review/m2-download-checksum.txt)
+
 For the scoped text profile, a recipient can restore the source ZIP and its relational graph into a new local directory. The database preserves the exporting author's role and source recording time. The resulting copy is governed by local filesystem access. Import into a live application workspace and original-media round-trip remain open. [Offline text recovery](../review/m2-text-restore.txt)
 
 The local offline reader checks the v1 self-authored text selection and can rebuild the DE/EN pages from its linked records. It reads the ZIP without extracting its entries. A successful check establishes internal consistency. Independent evidence is needed to authenticate the source. [Reader and workflow](../../README.md#run-the-private-archive)

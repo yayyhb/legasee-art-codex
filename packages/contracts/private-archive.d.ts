@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/question-prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the enabled bilingual editorial life questions in stable ID order */
+        get: operations["listQuestionPrompts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -150,8 +167,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Search visible memory titles in one archive
-         * @description Read-only literal substring search using Unicode case folding. Results follow timeline order. Send the same trimmed, NFC-normalized query on subsequent pages. Browser sessions require the CSRF header.
+         * Find visible memories by title, years, recollection language or life question status
+         * @description All supplied criteria must match. Titles use a literal Unicode case-folded substring. Year bounds are inclusive and match overlapping dated memories. Use unknown for undated memories. Language and question filters require a visible initial perspective. Send the same criteria on each page. Browser sessions require the CSRF header.
          */
         post: operations["searchMemoryTitles"];
         delete?: never;
@@ -296,6 +313,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        QuestionPromptId: string;
+        QuestionPrompt: {
+            id: components["schemas"]["QuestionPromptId"];
+            de: components["schemas"]["Label"];
+            en: components["schemas"]["Label"];
+        };
         ManualMemoryInput: {
             title: components["schemas"]["Label"];
             /** @enum {string} */
@@ -307,6 +330,7 @@ export interface components {
                 body: string;
                 /** @enum {string} */
                 language: "de" | "en";
+                questionPromptId?: components["schemas"]["QuestionPromptId"];
             };
         } & ({
             /** @constant */
@@ -341,6 +365,7 @@ export interface components {
                 language: "de" | "en";
                 /** @constant */
                 claimType: "recollection";
+                questionPrompt?: components["schemas"]["QuestionPrompt"];
             } | null;
         };
         Digest: string;
@@ -446,6 +471,30 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listQuestionPrompts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The same editorial catalogue for every caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["QuestionPrompt"][];
+                    };
+                };
+            };
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     accountSelf: {
         parameters: {
             query?: never;
@@ -696,11 +745,35 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @description Nonblank title fragment without C0 control characters or unpaired surrogates. */
-                    q: string;
+                    q?: string;
+                    /**
+                     * @description Language recorded by the author for the recollection.
+                     * @enum {string}
+                     */
+                    language?: "de" | "en";
+                    /** @description True selects answers including retired questions. False selects free recollections. */
+                    hasQuestion?: boolean;
+                    years?: "unknown" | ({
+                        from?: number;
+                        to?: number;
+                    } & ({
+                        from: number;
+                    } | {
+                        to: number;
+                    }));
                     /** @default 25 */
                     limit?: number;
                     cursor?: string;
-                };
+                } & ({
+                    q: string;
+                } | {
+                    years: unknown;
+                } | {
+                    /** @enum {string} */
+                    language: "de" | "en";
+                } | {
+                    hasQuestion: boolean;
+                });
             };
         };
         responses: {
@@ -768,6 +841,8 @@ export interface operations {
                 headers: {
                     /** @description Attachment with a neutral filename */
                     "Content-Disposition"?: string;
+                    /** @description SHA-256 of the final ZIP response bytes, encoded in base64. */
+                    "Content-Digest": string;
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };

@@ -30,6 +30,10 @@ This copy contains the authorized self-authored text memories in the selected ar
 Anyone holding the file can read the texts. Later revocation cannot recall this copy.
 With a local legasee.art checkout you can verify the ZIP and rebuild both viewer pages.
 From the project directory run "python -B tools/read_text_archive.py FILE.zip --viewer NEW_DIRECTORY --lang en".
+
+Mit der separat gespeicherten Prüfsumme kann auch der gesamte Download geprüft werden.
+Ergänze dazu --checksum legasee-texts.zip.sha256.
+To check the complete download against its separately saved checksum, add --checksum legasee-texts.zip.sha256.
 """
 
 
@@ -47,8 +51,10 @@ def viewer(title, items, lang, other_path):
     articles = []
     for item in items:
         when = approximate+" "+item["occurredStart"][:4] if item["datePrecision"] == "year" else unknown
+        prompt = item.get("questionPrompt")
+        question = f'<p class="question">{html.escape(prompt[lang])}</p>' if prompt else ""
         articles.append(f'<article><h2>{html.escape(item["title"])}</h2><p>{when} · {claim} · {author}</p>'
-                        f'<p class="body" lang="{item["language"]}">{html.escape(item["body"])}</p></article>')
+                        f'{question}<p class="body" lang="{item["language"]}">{html.escape(item["body"])}</p></article>')
     content = "\n".join(articles) or f"<p>{empty}</p>"
     return f"""<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8">
@@ -72,6 +78,8 @@ def build(title, items, locale):
                              occurredStart=item["occurredStart"], occurredEnd=item["occurredEnd"]))
         perspectives.append(dict(id=pid, memoryId=mid, authorId="author-1", claimType=item["claimType"],
                                  language=item["language"], body=item["body"]))
+        if item.get("questionPrompt") is not None:
+            perspectives[-1]["questionPrompt"] = item["questionPrompt"]
         provenance.append(dict(perspectiveId=pid, acquisition="manual_entry", recordedAt=item["recordedAt"],
                                bodySha256=digest(item["body"].encode("utf-8"))))
         relationships.append(dict(source=mid, target=pid, type="has_perspective"))
@@ -101,7 +109,7 @@ def build(title, items, locale):
                   locale=locale,timezones=["UTC"],entities=entities,files=files,relationships=relationships,
                   omissions=[dict(category="other_archive_content",reason="outside_selected_scope")],
                   viewer=dict(entryPoint="viewer/index.html",offline=True,playbackFormats=[]),
-                  producer=dict(application="legasee.art",version="0.6.0",schemaVersion="1",mediaRecipes=[]),
+                  producer=dict(application="legasee.art",version="0.9.0",schemaVersion="1",mediaRecipes=[]),
                   integrity=dict(algorithm="SHA-256",checksums="checksums.sha256"))
     stream=BytesIO()
     with ZipFile(stream,"w",compression=ZIP_DEFLATED) as archive:

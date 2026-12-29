@@ -1,5 +1,6 @@
 """HTTP integration checks for the disposable WF-01 runner. All assertions use synthetic data."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 import json
 import secrets
 import sys
@@ -40,27 +41,36 @@ class Browser:
         return json.loads(text)
 
 
-def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer,check_memory,missing_read_key,*,work,require_scan=False):
+def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer,check_memory,missing_read_key,*,work,require_scan=False,text_only=False):
     a,b=Browser(origin),Browser(origin)
     script=Path(__file__).resolve().parents[1]/"services/api/local/browser-test.mjs"
-    with consumer as validate_one:
+    with (nullcontext() if text_only else consumer) as validate_one:
         export_dir=work/"browser-text-export"
         export_dir.mkdir()
         result=subprocess.run([node,script],input=json.dumps({"origin":origin,"issuer":issuer,"users":users,
-                              "exportDir":str(export_dir),"python":sys.executable}),
+                              "textOnly":text_only,"exportDir":str(export_dir),"python":sys.executable}),
                               stdout=subprocess.PIPE,text=True,timeout=140)
     if result.returncode:
         raise RuntimeError("Browser acceptance failed")
-    assert sql("SELECT count(*) FROM legasee.outbox_event WHERE event_type='media.validation_completed';")=="2"
-    assert sql("SELECT verdict,coalesce(pcm_decode_recipe,0) FROM legasee.validation_job ORDER BY verdict;").splitlines()==[
-        "pcm_match|1", "unsupported|0"]
-    assert sql("SELECT count(*) FROM legasee.malware_screening WHERE state='queued';")=="2"
-    print("PASS browser WAV match and unsupported upload through DPAPI, private storage and isolated validator",flush=True)
+    if text_only:
+        assert sql("SELECT count(*) FROM legasee.upload_session;")=="0"
+        print("PASS browser text flow and search without media intake",flush=True)
+    else:
+        assert sql("SELECT count(*) FROM legasee.outbox_event WHERE event_type='media.validation_completed';")=="2"
+        assert sql("SELECT verdict,coalesce(pcm_decode_recipe,0) FROM legasee.validation_job ORDER BY verdict;").splitlines()==[
+            "pcm_match|1", "unsupported|0"]
+        assert sql("SELECT count(*) FROM legasee.malware_screening WHERE state='queued';")=="2"
+        print("PASS browser WAV match and unsupported upload through DPAPI, private storage and isolated validator",flush=True)
     for browser,session in zip((a,b),json.loads(result.stdout),strict=True):
         browser.cookie=session["cookie"]
         browser.csrf=session["csrf"]
     assert a.send(api+"/v1/me",headers={"X-Account-Id":str(uuid.uuid4())})[0]==401
     assert b.send(api+"/v1/me",headers={"Authorization":"Bearer invalid"})[0]==401
+    status,public,_=a.send(api+"/v1/question-prompts")
+    assert status==200 and json.loads(public)==a.api("question-prompts")==b.api("question-prompts")
+    prompts=json.loads(public)["items"]
+    assert len(prompts)==3 and all(set(q)=={"id","de","en"} and q["de"]!=q["en"] for q in prompts)
+    assert a.api("question-prompts?archiveId=unused",status=422)["code"]=="VALIDATION_ERROR"
     aid,bid=a.api("me")["id"],b.api("me")["id"]
     assert aid!=bid and b.api("me")["workspaces"]==[]
     print("PASS two independent OIDC code/PKCE sessions; anonymous and invalid credentials rejected",flush=True)
@@ -101,9 +111,11 @@ def verify(api,origin,issuer,users,sql,node,check_stored,expire_uploads,consumer
     print("PASS cross-workspace masking and same-workspace owner without object access",flush=True)
     from test_manual_memory import verify_memory
     verify_memory(a,b,w,wb,aid,archive["id"],own["id"],sql,check_memory,missing_read_key)
-    from test_quarantine import verify_upload
-    scan_verified=verify_upload(a,b,w,wb,aid,archive["id"],own["id"],sql,check_stored,expire_uploads,validate_one,
-                                require_scan=require_scan)
+    scan_verified=False
+    if not text_only:
+        from test_quarantine import verify_upload
+        scan_verified=verify_upload(a,b,w,wb,aid,archive["id"],own["id"],sql,check_stored,expire_uploads,validate_one,
+                                    require_scan=require_scan)
 
     before=sql("SELECT count(*) FROM legasee.resource;")
     for data in ({"title":"Bad","controllerAccountId":bid},{"title":"Bad","person":{"displayName":"F","lifeStatus":"verified_deceased"}},

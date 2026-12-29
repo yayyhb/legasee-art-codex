@@ -1,0 +1,57 @@
+WF-11 | Detached checksum for a portable text ZIP | 2026-12-12
+
+Entry: G1 owner approval for local synthetic M2 development.
+Scope: REQ-16 / T-16 text export, verification and isolated recovery.
+Implementation and automated checks: Codex on the prepared Windows x64 host.
+
+The API computes SHA-256 over the ZIP returned by the authorized export
+operation. The gateway forwards the digest for the successful response.
+The browser compares it with a digest of its received bytes before
+starting the download. The user can then save a checksum file containing
+one hex digest and the neutral ZIP filename. A new export, archive change
+or departure from the page clears the previous checksum link.
+
+  python -B tools/read_text_archive.py FILE.zip --checksum FILE.sha256 --restore NEW_DIRECTORY
+
+The reader checks the reference against the same bounded input bytes
+used for ZIP verification, rendering and restore. It reads a single
+checksum line. The ZIP may have been renamed locally. If the check or
+internal archive validation fails, the destination is never published.
+Keeping a trusted reference enables later comparison with that download.
+Source authentication requires independent evidence.
+
+  python -B tools/run_private_archive.py test
+
+The authenticated browser downloaded a ZIP and saved its checksum by
+keyboard. A separate Python process hashed the downloaded ZIP, compared
+the exact checksum line, regenerated the viewer and restored the records
+using that reference. The browser then opened the resulting pages offline.
+After a missing or incorrect digest on a subsequent response, the browser
+reported a localized error and offered neither a new ZIP nor the old
+checksum link.
+
+  python -B tools/test_read_text_archive.py -v
+
+Eight offline test groups passed. A matching checksum allowed restore
+of a renamed ZIP. An independently valid second ZIP passed its internal
+checks but failed against the earlier reference for both viewer generation
+and restore. The tool rejected missing, malformed, oversized and multiline
+references. A damaged ZIP with a matching reference still failed the
+internal archive checks.
+
+  python -B tools/test_read_text_archive.py --browser
+
+The independent browser fixture also passed without supplying a checksum
+file. The original, regenerated and restored viewers opened with scripts
+and networking disabled.
+
+  redocly.cmd lint packages/contracts/private-archive.yaml
+  openapi-typescript.cmd packages/contracts/private-archive.yaml -o packages/contracts/private-archive.d.ts --check
+
+The 0.9.0 API contract passed lint. The generated TypeScript response type
+matched the checked-in definition and exposes the successful ZIP digest.
+
+Existing text ZIPs remain readable with the original commands. The
+feature changes HTTP response metadata and introduces an optional local
+file. PostgreSQL, the portable ZIP schema and the recovery database
+require no migration. Original-media export and G2 review remain open.

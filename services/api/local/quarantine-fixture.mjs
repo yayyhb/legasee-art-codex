@@ -25,8 +25,8 @@ function openEnvelope(envelope,context) {
   } finally {key.fill(0);}
 }
 try {
-  if (fixture.action==='init' || fixture.action==='bucket') {
-    await client(fixture.admin).send(new CreateBucketCommand({Bucket:bucket}));
+  if (fixture.action==='init' || fixture.action==='bucket' || fixture.action==='init-memory') {
+    if (fixture.action!=='init-memory') await client(fixture.admin).send(new CreateBucketCommand({Bucket:bucket}));
     if (fixture.action==='bucket') process.exit(0);
     const keys=generateKeyPairSync('rsa',{modulusLength:3072,
       publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});

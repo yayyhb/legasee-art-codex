@@ -8,14 +8,19 @@ const status = document.querySelector('#status');
 const checkUpload = document.querySelector('#check-upload');
 const memoryForm = document.querySelector('#new-memory');
 const memoryArchive = memoryForm.elements.memoryArchive;
+const guide = document.querySelector('#guide');
+const guideToggle = document.querySelector('#guide-toggle');
+const questionText = document.querySelector('#guide-question');
+let questions=[], questionIndex=0, guideGeneration=0;
 const timeline = document.querySelector('#timeline');
 const emptyTimeline = document.querySelector('#timeline-empty');
 const searchForm = document.querySelector('#title-search');
 const clearSearchButton = document.querySelector('#clear-search');
 const searchSummary = document.querySelector('#search-summary');
-let searchTerm='';
+let appliedSearch=null;
 const moreMemories = document.querySelector('#more-memories');
 const exportButton = document.querySelector('#export-texts');
+const checksumLink = document.querySelector('#export-checksum');
 let activeExport=null;
 let timelineLoad=0, archiveLoad=0, nextMemoryPage=null;
 let lastUpload;
@@ -43,7 +48,7 @@ async function api(path, body, method=body?'POST':'GET', requestKey) {
     const issue = await r.json().catch(()=>({}));
     throw new Error(issue.title || (lang==='de'?'Anfrage fehlgeschlagen':'Request failed'));
   }
-  const result=zip?await r.blob():await r.json();
+  const result=zip?r:await r.json();
   if(body) pendingKeys.delete(path);
   return result;
 }
@@ -81,28 +86,46 @@ function clearTimeline() {
   emptyTimeline.hidden=true;
   searchSummary.textContent='';
   searchForm.elements.q.disabled=!memoryArchive.value;
+  for(const group of searchForm.querySelectorAll('fieldset')) group.disabled=!memoryArchive.value;
   searchForm.querySelector('[type=submit]').disabled=!memoryArchive.value;
+  guideToggle.disabled=!memoryArchive.value;
 }
 function cancelExport() {
   activeExport=null;
   if(exportButton) exportButton.disabled=true;
+  clearChecksum();
+}
+function clearChecksum() {
+  if(!checksumLink?.hasAttribute('href')) return;
+  URL.revokeObjectURL(checksumLink.href);
+  checksumLink.removeAttribute('href');
+  checksumLink.hidden=true;
 }
 exportButton?.addEventListener('click',async()=>{
   const request={};
+  clearChecksum();
   activeExport=request;
   const path='workspaces/'+select.value+'/archives/'+memoryArchive.value+'/exports/self-authored-text.zip';
   exportButton.disabled=true;
   status.textContent=lang==='de'?'ZIP-Datei wird erstellt.':'Preparing ZIP file.';
   try {
-    const blob=await api(path);
+    const response=await api(path);
+    const bytes=await response.arrayBuffer();
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
     if(activeExport!==request) return;
+    const expectedHeader='sha-256=:'+btoa(String.fromCharCode(...digest))+':';
+    if(response.headers.get('Content-Digest')!==expectedHeader) {
+      throw new Error(lang==='de'?'ZIP-Prüfsumme konnte nicht bestätigt werden. Bitte erneut herunterladen.':'Could not verify the ZIP checksum. Please download again.');
+    }
     const link=document.createElement('a');
-    const url=URL.createObjectURL(blob);
+    const url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
     try {
       link.href=url;
       link.download='legasee-texts.zip';
       link.click();
     } finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    checksumLink.href=URL.createObjectURL(new Blob([hex(digest)+'  legasee-texts.zip\n'],{type:'text/plain'}));
+    checksumLink.hidden=false;
     status.textContent=lang==='de'?'Download gestartet.':'Download started.';
   } catch(error) {
     if(activeExport===request) status.textContent=error.message;
@@ -151,12 +174,37 @@ function addReadControl(item, entry) {
   });
   item.append(' ',button,body);
 }
+function updateYearFields() {
+  const {fromYear,toYear,undated}=searchForm.elements;
+  fromYear.disabled=undated.checked;
+  toYear.disabled=undated.checked;
+}
+searchForm.elements.undated.addEventListener('change',updateYearFields);
 function resetSearch() {
-  searchTerm='';
+  appliedSearch=null;
   searchForm.reset();
+  updateYearFields();
   clearSearchButton.hidden=true;
 }
-window.addEventListener('pagehide',()=>{resetSearch();cancelExport();clearTimeline();});
+function searchMessage(shown,{q,years,language,hasQuestion}) {
+  const de=lang==='de';
+  let yearLabel='';
+  if(years==='unknown') yearLabel=de?'Jahr unbekannt':'unknown year';
+  else if(years?.from && years.to) yearLabel=years.from===years.to?String(years.from):years.from+'–'+years.to;
+  else if(years?.from) yearLabel=(de?'ab ':'from ')+years.from;
+  else if(years?.to) yearLabel=(de?'bis ':'through ')+years.to;
+  const labels=yearLabel?[yearLabel]:[];
+  const {language:languages,question}=searchForm.elements;
+  if(language) labels.push(languages.querySelector('option[value="'+language+'"]').textContent);
+  if(hasQuestion!==undefined) labels.push(question.querySelector(hasQuestion?'[value="guided"]':'[value="free"]').textContent);
+  const range=labels.length?' ('+labels.join(', ')+')':'';
+  const title=q?(de?' für „'+q+'“':' for “'+q+'”'):'';
+  if(shown) return de ? shown+' Treffer'+title+' angezeigt'+range+'.'
+    : shown+(shown===1?' match':' matches')+' shown'+title+range+'.';
+  const none=labels.length?(de?'Keine passenden Erinnerungen':'No matching memories'):(de?'Keine passenden Titel':'No matching titles');
+  return none+title+range+'.';
+}
+window.addEventListener('pagehide',()=>{clearDraft();resetSearch();cancelExport();clearTimeline();});
 window.addEventListener('pageshow',event=>{
   if(event.persisted) refresh(select.value).catch(error=>{status.textContent=error.message;});
 });
@@ -168,8 +216,8 @@ async function loadTimeline(append=false) {
   moreMemories.disabled=true;
   try {
     const root='workspaces/'+select.value+'/archives/'+id;
-    const page=searchTerm
-      ? await api(root+'/search',{q:searchTerm,...(append?{cursor:nextMemoryPage}:{})})
+    const page=appliedSearch
+      ? await api(root+'/search',{...appliedSearch,...(append?{cursor:nextMemoryPage}:{})})
       : await api(root+'/timeline'+(append?'?cursor='+encodeURIComponent(nextMemoryPage):''));
     if(generation!==timelineLoad) return;
     if(exportButton && !activeExport) exportButton.disabled=false;
@@ -178,21 +226,60 @@ async function loadTimeline(append=false) {
       const year=entry.occurredStart?.slice(0,4);
       const when=year?(lang==='de'?'etwa ':'around ')+year:(lang==='de'?'Jahr unbekannt':'Year unknown');
       item.textContent=[entry.title,when,...(entry.perspective?[lang==='de'?'Von mir':'By me']:[])].join(' · ');
+      if(entry.perspective?.questionPrompt) {
+        const prompt=document.createElement('p');
+        prompt.textContent=entry.perspective.questionPrompt[lang];
+        item.append(prompt);
+      }
       if(entry.perspective && timeline.dataset.reader==='on') addReadControl(item,entry);
       timeline.append(item);
     }
     nextMemoryPage=page.nextCursor;
     moreMemories.hidden=!nextMemoryPage;
     const shown=timeline.childElementCount;
-    emptyTimeline.hidden=!!searchTerm || shown>0;
-    if(searchTerm) searchSummary.textContent=lang==='de'
-      ? (shown?shown+' Treffer für „'+searchTerm+'“ angezeigt.':'Keine passenden Titel für „'+searchTerm+'“.')
-      : (shown?shown+' '+(shown===1?'match':'matches')+' shown for “'+searchTerm+'”.':'No matching titles for “'+searchTerm+'”.');
+    emptyTimeline.hidden=!!appliedSearch || shown>0;
+    if(appliedSearch) searchSummary.textContent=searchMessage(shown,appliedSearch);
   } catch(error) {
     if(generation===timelineLoad) {clearTimeline();throw error;}
   } finally {if(generation===timelineLoad) moreMemories.disabled=false;}
 }
+function renderGuide() {
+  guideToggle.setAttribute('aria-expanded',String(!guide.hidden));
+  guideToggle.textContent=guide.hidden
+    ? (lang==='de'?'Lebensfrage anzeigen':'Show a life question')
+    : (lang==='de'?'Lebensfragen pausieren':'Pause life questions');
+  questionText.textContent=guide.hidden?'':questions[questionIndex][lang];
+}
+guideToggle.addEventListener('click',async()=>{
+  const generation=++guideGeneration;
+  if(guide.hidden && !questions.length) {
+    try {
+      const result=await api('question-prompts');
+      if(generation!==guideGeneration || !memoryArchive.value) return;
+      questions=result.items;
+      if(!questions.length) {
+        status.textContent=lang==='de'?'Derzeit sind keine Lebensfragen verfügbar.':'No life questions are currently available.';
+        return;
+      }
+    } catch(error) {
+      if(generation===guideGeneration) status.textContent=error.message;
+      return;
+    }
+  }
+  guide.hidden=!guide.hidden;
+  status.textContent='';
+  renderGuide();
+  if(!guide.hidden) questionText.focus();
+});
+document.querySelector('#skip-question').addEventListener('click',()=>{
+  questionIndex=(questionIndex+1)%questions.length;
+  renderGuide();
+});
 function clearDraft() {
+  guideGeneration++;
+  questionIndex=0;
+  guide.hidden=true;
+  renderGuide();
   memoryForm.elements.memoryTitle.value='';
   memoryForm.elements.recollection.value='';
   memoryForm.elements.year.value='';
@@ -206,8 +293,24 @@ memoryArchive.addEventListener('change',()=>{
 });
 searchForm.addEventListener('submit',event=>{
   event.preventDefault();
-  searchTerm=searchForm.elements.q.value.trim();
-  clearSearchButton.hidden=!searchTerm;
+  const {q,fromYear,toYear,undated,language,question}=searchForm.elements;
+  const filters={};
+  if(q.value.trim()) filters.q=q.value.trim();
+  if(language.value) filters.language=language.value;
+  if(question.value) filters.hasQuestion=question.value==='guided';
+  if(undated.checked) filters.years='unknown';
+  else if(fromYear.value || toYear.value) {
+    if(fromYear.valueAsNumber>toYear.valueAsNumber) {
+      status.textContent=lang==='de'?'Das Endjahr muss gleich oder später als das Anfangsjahr sein.':'The end year must be the same as or later than the start year.';
+      toYear.focus();
+      return;
+    }
+    filters.years={};
+    if(fromYear.value) filters.years.from=fromYear.valueAsNumber;
+    if(toYear.value) filters.years.to=toYear.valueAsNumber;
+  }
+  appliedSearch=Object.keys(filters).length?filters:null;
+  clearSearchButton.hidden=!appliedSearch;
   status.textContent='';
   loadTimeline().catch(error=>{status.textContent=error.message;});
 });
@@ -226,7 +329,7 @@ async function refresh(preferred) {
 }
 function handle(form, operation) {
   form.addEventListener('submit',async e=>{
-    e.preventDefault(); const btn=form.querySelector('button'); btn.disabled=true;
+    e.preventDefault(); const btn=e.submitter ?? form.querySelector('button:not([type=button])'); btn.disabled=true;
     try { const message=await operation(); status.textContent=message || (lang==='de'?'Gespeichert.':'Saved.'); }
     catch(err){status.textContent=err.message;} finally {btn.disabled=false;}
   });
@@ -242,6 +345,7 @@ handle(memoryForm,async()=>{
   const year=fields.year.value?String(fields.year.valueAsNumber).padStart(4,'0'):null;
   const input={title:fields.memoryTitle.value, datePrecision:year?'year':'unknown',
     perspective:{body:fields.recollection.value,language:fields.bodyLanguage.value}};
+  if(!guide.hidden) input.perspective.questionPromptId=questions[questionIndex].id;
   if(year) {input.occurredStart=year+'-01-01';input.occurredEnd=year+'-12-31';}
   await api('workspaces/'+w+'/archives/'+id+'/memories',input);
   if(w===select.value && id===memoryArchive.value) {clearDraft();await loadTimeline();}
@@ -271,9 +375,11 @@ checkUpload.addEventListener('click',async()=>{
     if(path===lastUpload) status.textContent=validationMessage(result);
   } catch(err){if(path===lastUpload) status.textContent=err.message;}
 });
+function hex(bytes) {
+  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+}
 async function digestHex(bytes) {
-  const hash=await crypto.subtle.digest('SHA-256',bytes);
-  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
 }
 handle(upload,async()=>{
   const file=upload.elements.file.files[0], w=select.value, a=upload.elements.destination.value;
@@ -311,11 +417,12 @@ document.querySelector('nav').addEventListener('click',async e=>{
     const response=await fetch(link.href);
     const translated=new DOMParser().parseFromString(await response.text(),'text/html');
     if(!translated.querySelector('#new-workspace')) {location.assign(link.href);return;}
-    for (const selector of ['h1','main > p:first-of-type','h2','button:not(#timeline button)','label','#memory-note','#timeline-empty','#export-note']) {
+    for (const selector of ['h1','main > p:first-of-type','h2','button:not(#timeline button)','label','legend','#perspective-filters option','#guide-note','#memory-note','#timeline-empty','#export-note','#export-checksum']) {
       const current=document.querySelectorAll(selector), next=translated.querySelectorAll(selector);
       current.forEach((element,i)=>{element.firstChild.nodeValue=next[i].firstChild.nodeValue;});
     }
     lang=translated.documentElement.lang;
+    renderGuide();
     document.documentElement.lang=lang;
     document.title=translated.title;
     status.textContent='';

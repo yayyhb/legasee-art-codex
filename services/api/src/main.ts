@@ -1,13 +1,13 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ArgumentsHost, Catch, Controller, Delete, Get, HttpCode, HttpException, Module, Post, Put, Req, Res } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { Request, Response, NextFunction } from 'express';
 import { config, obj, Problem } from './protocol.js';
 import { identity } from './identity.js';
-import { createMemory, searchMemoryTitles, timeline } from './memories.js';
+import { createMemory, searchMemories, timeline } from './memories.js';
 import { exportTexts, readRecollection } from './memory-read.js';
-import { archive, createArchive, listArchives, me, newWorkspace, transaction, workspace } from './store.js';
+import { archive, createArchive, listArchives, listQuestionPrompts, me, newWorkspace, transaction, workspace } from './store.js';
 import { beginComplete, cancel, MAX_BYTES, persist, receive, reserve, uploadStatus } from './quarantine.js';
 
 function locale(request:Request) {
@@ -26,6 +26,11 @@ class Errors {
 }
 @Controller('v1')
 class PrivateApi {
+  @Get('question-prompts')
+  questions(@Req() req:Request) {
+    obj(req.query,[]);
+    return listQuestionPrompts();
+  }
   @Get('me')
   async me(@Req() req:Request) {
     return transaction(await identity(req.headers.authorization),null,me);
@@ -79,7 +84,7 @@ class PrivateApi {
   async search(@Req() req:Request) {
     const w=String(req.params.w);
     return transaction(await identity(req.headers.authorization),w,(db,actor)=>
-      searchMemoryTitles(db,actor,w,String(req.params.id),req.body));
+      searchMemories(db,actor,w,String(req.params.id),req.body));
   }
   @Get('workspaces/:w/archives/:id/memories/:mid/perspectives/:pid/body')
   async recollection(@Req() req:Request) {
@@ -89,6 +94,7 @@ class PrivateApi {
   @Get('workspaces/:w/archives/:id/exports/self-authored-text.zip')
   async textExport(@Req() req:Request,@Res() res:Response) {
     const zip=await exportTexts(req.headers.authorization,String(req.params.w),String(req.params.id),locale(req));
+    res.set('Content-Digest','sha-256=:'+createHash('sha256').update(zip).digest('base64')+':');
     res.attachment('legasee-texts.zip').type('application/zip').send(zip);
   }
   @Post('workspaces/:w/archives/:id/uploads')

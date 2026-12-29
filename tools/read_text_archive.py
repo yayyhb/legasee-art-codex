@@ -103,15 +103,40 @@ def recollections(manifest, records):
                           perspectiveId=pid, authorId=p["authorId"], claimType=p["claimType"],
                           body=p["body"], language=p["language"], acquisition=source["acquisition"],
                           recordedAt=source["recordedAt"], bodySha256=source["bodySha256"]))
+        if "questionPrompt" in p:
+            question = p["questionPrompt"]
+            require(isinstance(question, dict) and question.keys() == {"id", "de", "en"})
+            require(isinstance(question["id"], str) and re.fullmatch(r"[a-z][a-z0-9-]{0,63}", question["id"]))
+            for lang in ("de", "en"):
+                text_field(question[lang], 200)
+                require(question[lang].strip() and not any(ord(ch) < 32 for ch in question[lang]))
+            items[-1]["questionPrompt"] = question
     require(not sources)
     return items
 
 
-def load_archive(path):
+class DownloadChecksumError(ValueError):
+    pass
+
+
+def verify_download_checksum(source, checksum):
+    try:
+        with checksum.open("rb") as stream:
+            line = stream.read(128)
+    except OSError as exc:
+        raise DownloadChecksumError from exc
+    match = re.fullmatch(rb"([0-9a-fA-F]{64})  legasee-texts\.zip(?:\r?\n)?", line)
+    if not match or digest(source) != match[1].decode("ascii").lower():
+        raise DownloadChecksumError
+
+
+def load_archive(path, checksum=None):
     with path.open("rb") as stream:
         require(0 < os.fstat(stream.fileno()).st_size <= 12 * MIB)
         source = stream.read(12 * MIB + 1)
     require(len(source) <= 12 * MIB)
+    if checksum is not None:
+        verify_download_checksum(source, checksum)
     with ZipFile(BytesIO(source)) as archive:
         entries = archive.infolist()
         require(len(entries) == 10 and sum(e.file_size for e in entries) <= 16 * MIB)
@@ -193,6 +218,7 @@ def new_output(directory):
 def main():
     parser = argparse.ArgumentParser(description="Textarchiv offline prüfen / Verify an offline text archive")
     parser.add_argument("zip", type=Path)
+    parser.add_argument("--checksum", type=Path, help="Separate SHA-256-Prüfsummendatei / Separate download checksum file")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--viewer", type=Path, help="Neuer Ordner für die Leseansicht / New directory for rebuilt pages")
     output.add_argument("--restore", type=Path, help="Neuer lokaler Arbeitsordner / New offline recovery workspace")
@@ -200,7 +226,11 @@ def main():
     args = parser.parse_args()
     german = args.lang == "de"
     try:
-        archive = load_archive(args.zip)
+        archive = load_archive(args.zip, args.checksum)
+    except DownloadChecksumError:
+        print("Die ZIP-Prüfsumme konnte mit der angegebenen Datei nicht bestätigt werden." if german else
+              "Could not verify the ZIP against the supplied checksum file.", file=sys.stderr)
+        return 1
     except (OSError, ValueError, KeyError, TypeError, RecursionError, BadZipFile, CompressionError, EOFError, NotImplementedError):
         print("Textarchiv fehlt, ist beschädigt oder wird nicht unterstützt." if german else
               "Text archive missing, damaged or unsupported.", file=sys.stderr)
@@ -226,6 +256,8 @@ def main():
                   "The viewer needs a new folder in a writable directory.", file=sys.stderr)
             return 1
     print("Integrität des Textarchivs bestätigt." if german else "Text archive integrity verified.")
+    if args.checksum:
+        print("ZIP stimmt mit der separaten Prüfsumme überein." if german else "ZIP matches the separate checksum.")
     if args.viewer is not None:
         print("Leseansicht erstellt. Öffne index.html im Zielordner." if german else
               "Viewer rebuilt. Open index.html in the destination folder.")

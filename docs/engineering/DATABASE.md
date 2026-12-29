@@ -4,7 +4,15 @@ Status: canonical model, partially implemented on PostgreSQL 18.7. [Migration 00
 
 ## Conventions and boundaries
 
-Offline text recovery uses a local SQLite database with `user_version=1`. Its `archive` row records the source export ID, export timestamp, locale and ZIP digest. Each ordered `memory` links to its archive. Each `perspective` links to its memory, source author and manual-entry provenance. The source author ID has meaning only within that export. The importer runs its inserts in one transaction. This on-disk recovery schema is independent of the application PostgreSQL schema. [Implementation and schema](../../tools/restore_text_workspace.py)
+WF-04 filters the existing row-policy-protected initial perspective on `language` and the presence of `question_prompt_id`. The query requires a visible perspective ID before testing for a null question link. Otherwise the outer join would classify hidden answers as free writing. Filtering precedes pagination and requires no access to the encrypted body. [Search record](../review/m2-perspective-search.txt)
+
+The WF-11 download checksum belongs to one delivered ZIP. The API computes it from the assembled bytes after authorization, and the recipient may retain the reference alongside their offline records. It adds no database entity. On restore, the existing SQLite `archive.zip_sha256` records the digest of the same source bytes. [Download checksum record](../review/m2-download-checksum.txt)
+
+WF-04 year filtering reads the authorized memory's `occurred_start`, `occurred_end` and `date_precision`. A dated interval qualifies when it overlaps the requested calendar years. The undated filter selects `unknown` precision. Each continuation repeats the predicates and row policies. Deploy or revert the API and local client together. This read-only feature requires no database, ZIP or recovery migration. [WF-04 year search](../review/m2-year-search.txt)
+
+Offline text recovery creates a local SQLite database with `user_version=2`. Its `archive` row records the source export ID, export timestamp, locale and ZIP digest. Each ordered `memory` links to its archive. Each `perspective` links to its memory, source author and manual-entry provenance. An optional `answer_question` row preserves the editorial ID and both source translations for that answer. The source author ID has meaning only within that export. The importer runs its inserts in one transaction. Earlier recovery directories can be rebuilt from their preserved ZIP into a new directory. [Implementation and schema](../../tools/restore_text_workspace.py)
+
+Migration 010 seeds three global editorial questions keyed by stable versioned strings. Each enabled key can be selected on a new perspective. Earlier rows have a null question reference. Retiring a question retains the original wording for its existing answers and their exports. Publish wording changes under a fresh key. The question link follows the perspective's read policy. [Migration 010](../../services/api/migrations/010_life_questions.sql)
 
 The offline WF-11 reader joins the exported memory, perspective, author and provenance records by their export-local IDs. The source database and its permissions are outside the offline operation. The existing v1 records supply the full input for regeneration. [Text archive verification](../review/m2-offline-text.txt)
 
@@ -72,7 +80,7 @@ Migration 007 implements the local `memory` and `perspective` subtypes. Every ex
 | ProvenanceRecord | `id PK`, `origin enum(local,device,provider,scan,gedcom,manual,ai,deterministic)`, `provider?`, `provider_item_id_ciphertext?`, `source_uri_ciphertext?`, `acquired_at`, `metadata_original jsonb`, `input_resource_versions jsonb`, `processor?`, `consent_id? FK ConsentRecord`, `reviewed_by? FK Account`, `reviewed_at?` | Immutable; input/version hashes; sensitive metadata minimized and permission-filtered |
 | SourceCitation | `id PK`, `resource_id FK Resource`, `label`, `citation_text`, `source_url?`, `accessed_on? date`, `license_label?`, `rights_record_id? FK RightsRecord`, `claim_type enum(fact,recollection,interpretation)` | Safe URLs only; citations are metadata governed by source resource policy |
 | RightsRecord | `id PK`, `resource_id FK Resource`, `rights_holder_label`, `basis enum(owned,licensed,permission,public_domain,unresolved)`, `permitted_uses text[]`, `territory?`, `expires_at?`, `evidence_blob_id? FK BlobObject`, `verified_by? FK Account` | Public use blocked while unresolved; an uploader assertion alone is not editorial clearance |
-| QuestionPrompt | `id PK`, `key UNIQUE`, `text_de`, `text_en`, `category`, `enabled bool` | Global editorial library, no personal answers in this table |
+| QuestionPrompt | `id text PK` (versioned editorial key), `de`, `en`, `enabled bool` | Global editorial library. A wording change requires a new key. Categories remain proposed for a larger catalogue |
 | Tag | `id PK`, `label`, `controller_account_id FK Account` | Tenant-only search; UNIQUE(workspace_id,controller_account_id,label) |
 | ResourceTag | `resource_id FK Resource`, `tag_id FK Tag` | Composite PK(workspace_id,resource_id,tag_id) |
 

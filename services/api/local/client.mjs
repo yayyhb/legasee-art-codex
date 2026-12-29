@@ -40,6 +40,11 @@ function page(lang,s) {
   <button type="button" id="check-upload" disabled>${lang==='de'?'Letzten Upload prüfen':'Check last upload'}</button>
   <section aria-labelledby="memory-heading"><h2 id="memory-heading">${lang==='de'?'Erinnerung festhalten':'Write a memory'}</h2>
   <form id="new-memory"><label>${lang==='de'?'Archiv für die Erinnerung':'Archive for this memory'} <select name="memoryArchive" required></select></label>
+  <button type="button" id="guide-toggle" aria-expanded="false" aria-controls="guide" disabled>${lang==='de'?'Lebensfrage anzeigen':'Show a life question'}</button>
+  <div id="guide" hidden>
+  <p id="guide-question" tabindex="-1" aria-live="polite" aria-atomic="true" aria-describedby="guide-note"></p>
+  <p id="guide-note">${lang==='de'?'Beim Speichern wird diese Frage mit deiner Schilderung verknüpft.':'Saving your memory links this question to your recollection.'}</p>
+  <button type="button" id="skip-question">${lang==='de'?'Frage überspringen':'Skip question'}</button></div>
   <label>${lang==='de'?'Titel der Erinnerung':'Memory title'} <input name="memoryTitle" maxlength="200" required></label>
   <label>${lang==='de'?'Ungefähres Jahr (optional)':'Approximate year (optional)'} <input name="year" type="number" min="1" max="9999" step="1"></label>
   <label>${lang==='de'?'Meine Schilderung':'My recollection'} <textarea name="recollection" rows="4" maxlength="2000" required aria-describedby="memory-note"></textarea></label>
@@ -48,13 +53,29 @@ function page(lang,s) {
   <button>${lang==='de'?'Erinnerung speichern':'Save memory'}</button></form></section>
   <section aria-labelledby="timeline-heading"><h2 id="timeline-heading">${lang==='de'?'Zeitleiste':'Timeline'}</h2>
   <form id="title-search" method="post" role="search"><label>${lang==='de'?'Erinnerungstitel durchsuchen':'Search memory titles'} <input name="q" type="search" maxlength="200" autocomplete="off" disabled></label>
+  <fieldset id="year-filters" disabled><legend>${lang==='de'?'Zeitraum (optional)':'Year range (optional)'}</legend>
+  <label>${lang==='de'?'Von Jahr':'From year'} <input name="fromYear" type="number" min="1" max="9999" step="1"></label>
+  <label>${lang==='de'?'Bis Jahr':'Through year'} <input name="toYear" type="number" min="1" max="9999" step="1"></label>
+  <div class="undated-choice"><input id="undated" name="undated" type="checkbox"><label for="undated">${lang==='de'?'Nur Erinnerungen ohne Jahresangabe':'Only memories with an unknown year'}</label></div></fieldset>
+  <fieldset id="perspective-filters" disabled><legend>${lang==='de'?'Schilderung (optional)':'Recollection (optional)'}</legend>
+  <label>${lang==='de'?'Textsprache':'Text language'} <select name="language">
+    <option value="">${lang==='de'?'Alle Sprachen':'All languages'}</option>
+    <option value="de">${lang==='de'?'Deutsch':'German'}</option>
+    <option value="en">${lang==='de'?'Englisch':'English'}</option>
+  </select></label>
+  <label>${lang==='de'?'Lebensfrage':'Life question'} <select name="question">
+    <option value="">${lang==='de'?'Alle Erinnerungen':'All memories'}</option>
+    <option value="guided">${lang==='de'?'Mit Lebensfrage':'With a life question'}</option>
+    <option value="free">${lang==='de'?'Ohne Lebensfrage':'Without a life question'}</option>
+  </select></label></fieldset>
   <button type="submit" disabled>${lang==='de'?'Suchen':'Search'}</button>
   <button type="button" id="clear-search" hidden>${lang==='de'?'Alle Erinnerungen anzeigen':'Show all memories'}</button></form>
   <p id="search-summary" aria-live="polite" aria-atomic="true"></p>
   <p id="timeline-empty" hidden>${lang==='de'?'Noch keine Erinnerungen in diesem Archiv.':'No memories in this archive yet.'}</p>
   <ol id="timeline" data-reader="${process.env.LEGASEE_MEMORY_READ==='1'?'on':'off'}"></ol><button id="more-memories" type="button" hidden>${lang==='de'?'Weitere Erinnerungen laden':'Load more memories'}</button></section>
   ${process.env.LEGASEE_MEMORY_READ==='1'?`<p id="export-note">${lang==='de'?'Die ZIP-Datei enthält deine eigenen Texterinnerungen aus dem gewählten Archiv. Wer die Datei hat, kann die Texte offline lesen.':'The ZIP contains your own text memories from the selected archive. Anyone with the file can read the texts offline.'}</p>
-  <button type="button" id="export-texts" aria-describedby="export-note" disabled>${lang==='de'?'Eigene Texte als ZIP herunterladen':'Download my texts as ZIP'}</button>`:''}
+  <button type="button" id="export-texts" aria-describedby="export-note" disabled>${lang==='de'?'Eigene Texte als ZIP herunterladen':'Download my texts as ZIP'}</button>
+  <a id="export-checksum" download="legasee-texts.zip.sha256" hidden>${lang==='de'?'Prüfsumme für diesen Download speichern':'Save checksum for this download'}</a>`:''}
   <p role="status" id="status"></p><form method="post" action="/client/logout">
   <input type="hidden" name="csrf" value="${s.csrf}"><button>${logout}</button></form><script src="/client/page.js" defer></script>`
   : `<p><a href="/client/login?lang=${lang}">${login}</a></p>`}</main></html>`;
@@ -65,7 +86,7 @@ async function body(req,limit=8192,binary=false) {
   const data=Buffer.concat(chunks,bytes);
   return binary?data:data.toString('utf8');
 }
-const paths = /^\/v1\/(?:me|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36}(?:\/(?:uploads|memories(?:\/[a-f0-9-]{36}\/perspectives\/[a-f0-9-]{36}\/body)?|timeline|search|exports\/self-authored-text\.zip))?)?|\/uploads\/[a-f0-9-]{36}(?:\/parts\/1|\/complete)?)?)?)$/;
+const paths = /^\/v1\/(?:me|question-prompts|workspaces(?:\/[a-f0-9-]{36}(?:\/archives(?:\/[a-f0-9-]{36}(?:\/(?:uploads|memories(?:\/[a-f0-9-]{36}\/perspectives\/[a-f0-9-]{36}\/body)?|timeline|search|exports\/self-authored-text\.zip))?)?|\/uploads\/[a-f0-9-]{36}(?:\/parts\/1|\/complete)?)?)?)$/;
 http.createServer(async(req,res)=>{
   const lang = req.headers['accept-language']?.startsWith('en')?'en':'de';
   const fail=(n)=>{res.statusCode=n; res.end(lang==='de'?'Anfrage nicht verfügbar':'Request unavailable');};
@@ -143,6 +164,7 @@ http.createServer(async(req,res)=>{
       return fail(401);
     }
     for(const k of ['content-type','content-language','content-disposition','etag','location']) if(r.headers.has(k)) res.setHeader(k,r.headers.get(k));
+    if(textExport && r.status===200 && r.headers.has('content-digest')) res.setHeader('Content-Digest',r.headers.get('content-digest'));
     res.statusCode=r.status;res.end(responseBody);
   } catch (e) {
     // Keep diagnostics to library error codes. Messages can contain private URLs or tokens.
